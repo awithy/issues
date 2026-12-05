@@ -141,14 +141,18 @@ export function App() {
       }}>Log out</button></div>
     </header>
     <div className="workspace"><aside className="sidebar"><div className="sidebar-heading"><span>PROJECTS</span><button className="ghost" aria-label="Create project" onClick={() => setCreateProject(true)}>+</button></div>
-      <nav aria-label="Projects">{projects.map(p => <div className="project-nav-group" key={p.projectId}>
-        <a className={'project-link ' + (project?.projectId === p.projectId && !route.viewId ? 'selected' : '')} href={'#/projects/' + p.projectId}>
-          <span className="project-icon">{p.key.slice(0, 2)}</span><span><strong>{p.title}</strong><small>{p.key}</small></span>
-        </a>
-        <div className="project-views">{p.views.map(v => <a key={v.viewId} className={'view-link ' + (route.projectId === p.projectId && route.viewId === v.viewId ? 'selected' : '')} aria-current={route.projectId === p.projectId && route.viewId === v.viewId ? 'page' : undefined} href={'#' + projectPath(p.projectId, v.viewId)}>{v.title}</a>)}
-          <button className="ghost new-view-link" aria-label={'Create view under ' + p.title} onClick={() => setViewEditor({ projectId: p.projectId })}>+ New view</button>
-        </div>
-      </div>)}</nav>
+      <nav aria-label="Projects">{projects.map(p => {
+        const expanded = route.projectId === p.projectId;
+        return <div className="project-nav-group" key={p.projectId}>
+          <a className={'project-link ' + (expanded && !route.viewId ? 'selected' : '')} href={'#' + projectPath(p.projectId)}
+            aria-expanded={expanded} aria-current={expanded && !route.viewId && !route.issue ? 'page' : undefined}>
+            <strong>{p.title}</strong><small>{p.key}</small>
+          </a>
+          {expanded && <div className="project-views">{p.views.map(v => <a key={v.viewId} className={'view-link ' + (route.viewId === v.viewId ? 'selected' : '')} aria-current={route.viewId === v.viewId ? 'page' : undefined} href={'#' + projectPath(p.projectId, v.viewId)}>{v.title}</a>)}
+            <button className="ghost new-view-link" aria-label={'Create view under ' + p.title} onClick={() => setViewEditor({ projectId: p.projectId })}>+ New view</button>
+          </div>}
+        </div>;
+      })}</nav>
       {!projects.length && <p className="muted small">{projectsLoading ? 'Loading projects…' : 'Your projects will appear here.'}</p>}
     </aside>
     <main className="main-content"><ErrorNotice error={error} />

@@ -1,37 +1,10 @@
-import 'dotenv/config';
-import { test, expect } from '@playwright/test';
-import { hash } from 'bcryptjs';
-import pg from 'pg';
-import { randomUUID } from 'node:crypto';
-import type { Server } from 'node:http';
-import { createApp } from '../src/api/app.js';
-import { databaseUrl, migrate } from '../src/api/db.js';
+import type { Pool } from 'pg';
+import { test, expect } from './webTest.js';
 import type { Issue, Project } from '../src/shared/types.js';
 
-let server: Server;
-let pool: pg.Pool;
-let admin: pg.Pool;
-let schema: string;
 let url: string;
-test.beforeAll(async () => {
-  schema = 'web_' + randomUUID().replaceAll('-', '');
-  const connectionString = process.env.TEST_DATABASE_URL || databaseUrl();
-  admin = new pg.Pool({ connectionString });
-  await admin.query('CREATE SCHEMA ' + schema);
-  pool = new pg.Pool({ connectionString, options: '-c search_path=' + schema });
-  await migrate(pool);
-  const app = createApp({ pool, users: [{ username: 'alice', passwordHash: await hash('alice-password', 4) }] });
-  server = app.listen(0, '127.0.0.1');
-  await new Promise<void>(resolve => server.once('listening', resolve));
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Server did not start');
-  url = 'http://127.0.0.1:' + address.port;
-});
-test.afterAll(async () => {
-  if (server) await new Promise<void>(resolve => server.close(() => resolve()));
-  if (pool) await pool.end();
-  if (admin) { await admin.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); await admin.end(); }
-});
+let pool: Pool;
+test.beforeAll(({ webServer }) => { ({ url, pool } = webServer); });
 
 test('dark theme is used regardless of system color preference', async ({ page }) => {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -745,7 +718,7 @@ test('Sparks-style shortcut help works on lists and issue details without interr
   await page.request.delete(endpoint);
 });
 
-test('switch projects from issue lists and saved views using the keyboard', async ({ page }) => {
+test('switch projects by sidebar or keyboard and expand only the active project', async ({ page }) => {
   await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
   const endpoint = url + '/api/projects';
   async function createProject(title: string, key: string) {
@@ -758,6 +731,19 @@ test('switch projects from issue lists and saved views using the keyboard', asyn
   const issue = await (await page.request.post(`${endpoint}/${engineering.projectId}/issues`, { data: { title: 'Keep this draft' } })).json() as Issue;
   const viewUrl = `${url}/#/projects/${source.projectId}/views/${view.viewId}`;
   await page.goto(viewUrl);
+  const sidebar = page.getByRole('navigation', { name: 'Projects' });
+  const sourceView = sidebar.getByRole('link', { name: 'Start here', exact: true });
+  const docsLink = sidebar.getByRole('link', { name: 'Release docs RDOC', exact: true });
+  const newView = sidebar.getByRole('button', { name: /^Create view under / });
+  await expect(sourceView).toBeVisible();
+  await expect(newView).toHaveCount(1);
+  await expect(docsLink).toHaveAttribute('aria-expanded', 'false');
+  await docsLink.click();
+  await expect(page).toHaveURL(`${url}/#/projects/${docs.projectId}`);
+  await expect(docsLink).toHaveAttribute('aria-expanded', 'true');
+  await expect(sourceView).toHaveCount(0);
+  await page.goBack();
+  await expect(sourceView).toBeVisible();
   const triggerFocus = page.getByRole('button', { name: '+ Create issue' });
   const picker = page.getByRole('dialog', { name: 'Switch projects' });
   const search = picker.getByRole('combobox', { name: 'Search projects' });
@@ -783,8 +769,11 @@ test('switch projects from issue lists and saved views using the keyboard', asyn
   await search.press('Enter');
   await expect(page).toHaveURL(`${url}/#/projects/${engineering.projectId}`);
   await expect(picker).toBeHidden();
+  await expect(sourceView).toHaveCount(0);
+  await expect(newView).toHaveAccessibleName('Create view under Release engineering');
 
   await page.getByRole('link', { name: issue.issueKey, exact: true }).click();
+  await expect(newView).toHaveAccessibleName('Create view under Release engineering');
   const title = page.getByRole('textbox', { name: 'Title', exact: true });
   await title.fill('Unsaved edit');
   await page.getByRole('button', { name: 'Back to issues' }).focus();
