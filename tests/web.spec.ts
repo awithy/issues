@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { Locator } from '@playwright/test';
-import { test, expect } from './webTest.js';
+import { test, expect, issueRows } from './webTest.js';
 import type { Issue, Project } from '../src/shared/types.js';
 
 let url: string;
@@ -96,18 +96,16 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await expect(page.getByRole('link', { name: 'hello.txt', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to issues' }).click();
   await expect(page.getByRole('link', { name: 'Build a landing page', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'WEB-1', exact: true })).toHaveCSS('font-size', '13px');
+  await expect(page.getByRole('link', { name: 'WEB-1', exact: true })).toHaveCSS('font-size', '12px');
   await expect(page.locator('.sidebar')).toHaveCSS('background-color', 'rgb(16, 19, 25)');
   await page.getByLabel('Status of WEB-1').selectOption({ label: 'in progress' });
   await expect(page.getByLabel('Status of WEB-1')).toBeEnabled();
-  await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('background-color', 'rgb(145, 184, 155)');
-  await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('color', 'rgb(32, 61, 41)');
+  await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.getByLabel('Status of WEB-1').selectOption({ label: 'archived' });
   await expect(page.getByLabel('Status of WEB-1')).toBeEnabled();
   await expect(page.getByLabel('Status of WEB-1').locator('option:checked')).toHaveText('archived');
   await page.getByLabel('Status of WEB-1').selectOption({ label: 'in design' });
   await expect(page.getByLabel('Status of WEB-1').locator('option:checked')).toHaveText('in design');
-  await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('background-color', 'rgba(124, 140, 255, 0.12)');
   await page.getByRole('textbox', { name: 'Search issues' }).fill('does not exist');
   await expect(page.getByRole('heading', { name: 'No matching issues' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Search issues' }).fill('');
@@ -239,7 +237,7 @@ test('issue row bulk-adds sub-tasks with a design status and supports a single n
   const parent = await (await page.request.post(endpoint, { data: { title: 'Parent task', issueType: 'Task' } })).json() as Issue;
   await page.goto(url + '/#/projects/' + project.projectId);
   const addButton = page.getByRole('button', { name: 'Add sub-tasks to ' + parent.issueKey, exact: true });
-  await expect(page.locator('.issues-table tbody tr').first().locator('td').last().getByRole('button')).toHaveAccessibleName('Add sub-tasks to ' + parent.issueKey);
+  await expect(issueRows(page).first().locator('td').last().getByRole('button')).toHaveAccessibleName('Add sub-tasks to ' + parent.issueKey);
   await expect(addButton.getByRole('img', { name: 'Sub-Task', exact: true })).toBeVisible();
   const dialog = page.getByRole('dialog');
   await page.keyboard.press('Shift+N');
@@ -267,10 +265,10 @@ test('issue row bulk-adds sub-tasks with a design status and supports a single n
     await dialog.getByRole('button', { name: 'Create 2 sub-tasks', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     for (const title of [statusTitle + ' layout', statusTitle + ' component']) {
-      const row = page.locator('.issues-table tbody tr').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+      const row = issueRows(page).filter({ has: page.getByRole('link', { name: title, exact: true }) });
       await expect(row).toBeVisible();
       // Newly created design children stay visible under the filtered parent.
-      await expect(row.locator('td').nth(0)).toHaveCSS('padding-inline-start', '42px');
+      await expect(row.locator('td').nth(3)).toHaveCSS('padding-inline-start', '36px');
       await expect(row.locator('select option:checked')).toHaveText(statusTitle);
     }
   }
@@ -392,7 +390,7 @@ test('bulk sub-task creation validates titles and retains only unsaved titles af
   await expect(titles).toHaveValue('Second child\nThird child');
   await dialog.getByRole('button', { name: 'Create 2 sub-tasks', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('.issues-table tbody tr')).toHaveCount(4);
+  await expect(issueRows(page)).toHaveCount(4);
   const issues = await (await page.request.get(endpoint)).json() as Issue[];
   expect(issues.map(issue => issue.title).sort()).toEqual(['Parent', 'First child', 'Second child', 'Third child'].sort());
   await page.request.delete(url + '/api/projects/' + project.projectId);
@@ -420,10 +418,8 @@ test('Sub-Tasks are grouped and indented under visible parents across statuses',
   const keys = page.locator('.issues-table tbody .issue-key');
   await expect(keys).toHaveText([parentB, childC, unrelated, parentA, childB, childA, nested].map(issue => issue.issueKey));
   for (const [issue, depth] of [[parentA, 0], [childA, 1], [nested, 2]] as const) {
-    const cells = page.locator('.issues-table tbody tr').filter({ has: page.getByRole('link', { name: issue.issueKey, exact: true }) }).locator('td');
-    for (const column of [0, 1, 2]) {
-      await expect(cells.nth(column)).toHaveCSS('padding-inline-start', `${18 + depth * 24}px`);
-    }
+    const cells = issueRows(page).filter({ has: page.getByRole('link', { name: issue.issueKey, exact: true }) }).locator('td');
+    await expect(cells.nth(3)).toHaveCSS('padding-inline-start', `${12 + depth * 24}px`);
   }
   await page.getByRole('button', { name: 'Sort by Key', exact: true }).click();
   await expect(keys).toHaveText([parentA, childA, nested, childB, unrelated, parentB, childC].map(issue => issue.issueKey));
@@ -447,7 +443,7 @@ test('Sub-Tasks are grouped and indented under visible parents across statuses',
   await page.reload();
   await page.getByRole('button', { name: 'Sort by Key', exact: true }).click();
   await expect(keys).toHaveText(ordered);
-  await expect(keys.nth(2).locator('..')).toHaveCSS('padding-inline-start', '66px');
+  await expect(keys.nth(2).locator('xpath=ancestor::tr').locator('td').nth(3)).toHaveCSS('padding-inline-start', '60px');
 
   // Search still applies: a hidden parent must not hide matching children.
   await page.goto(url + '/#/projects/' + project.projectId);
@@ -455,8 +451,8 @@ test('Sub-Tasks are grouped and indented under visible parents across statuses',
   await page.getByRole('button', { name: 'Sort by Key', exact: true }).click();
   await page.getByRole('textbox', { name: 'Search issues' }).fill('child');
   await expect(keys).toHaveText([childA, nested, childB, childC].map(issue => issue.issueKey));
-  await expect(keys.nth(0).locator('..')).toHaveCSS('padding-inline-start', '18px');
-  await expect(keys.nth(1).locator('..')).toHaveCSS('padding-inline-start', '42px');
+  await expect(keys.nth(0).locator('xpath=ancestor::tr').locator('td').nth(3)).toHaveCSS('padding-inline-start', '12px');
+  await expect(keys.nth(1).locator('xpath=ancestor::tr').locator('td').nth(3)).toHaveCSS('padding-inline-start', '36px');
   await expect(page.getByRole('navigation', { name: 'Issue pagination' })).toContainText('1–4 of 4 issues');
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
@@ -481,11 +477,11 @@ test('priority orders roots and siblings within statuses while children stay und
   const keys = page.locator('.issues-table tbody .issue-key');
   await expect(keys).toHaveText([parent, first, second, later, otherParent].map(i => i.issueKey));
   await expect(page.getByRole('columnheader', { name: 'Priority', exact: true })).toBeVisible();
-  await expect(page.locator('.issues-table tbody tr td:nth-child(5)')).toHaveText(['10', '1', '5', '-100', '20']);
-  await expect(keys.nth(3).locator('..')).toHaveCSS('padding-inline-start', '42px');
+  await expect(issueRows(page).locator('td:nth-child(1)')).toHaveText(['10', '1', '5', '-100', '20']);
+  await expect(keys.nth(3).locator('xpath=ancestor::tr').locator('td').nth(3)).toHaveCSS('padding-inline-start', '36px');
   await page.getByRole('button', { name: 'Sort by Status', exact: true }).click();
   await expect(keys).toHaveText([parent, later, first, second, otherParent].map(i => i.issueKey));
-  await expect(keys.nth(1).locator('..')).toHaveCSS('padding-inline-start', '42px');
+  await expect(keys.nth(1).locator('xpath=ancestor::tr').locator('td').nth(3)).toHaveCSS('padding-inline-start', '36px');
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
 
@@ -564,12 +560,12 @@ test('status changes append priority from both the table and the editor', async 
   await page.goto(url + '/#/projects/' + project.projectId);
   await page.getByLabel('Status of ' + moving.issueKey).selectOption({ label: 'in design' });
   const row = page.locator(`.issues-table tr[data-issue-id="${moving.issueId}"]`);
-  await expect(row.locator('td').nth(4)).toHaveText('13');
+  await expect(row.locator('td').nth(0)).toHaveText('13');
   await page.getByRole('link', { name: 'Moving issue', exact: true }).click();
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('13');
   await page.getByRole('combobox', { name: /^Status/ }).selectOption({ label: 'idea' });
   await page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(row.locator('td').nth(4)).toHaveText('51');
+  await expect(row.locator('td').nth(0)).toHaveText('51');
   await page.getByRole('link', { name: 'Moving issue', exact: true }).click();
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('51');
   await page.request.delete(url + '/api/projects/' + project.projectId);
@@ -618,7 +614,7 @@ test('issue pagination: sizes, navigation, filters, and shrinking results', asyn
       CASE WHEN n <= 101 THEN $3::int ELSE $2::int END FROM generate_series(1,1001) n`,
   [project.projectId, project.issueStatuses[0]!.statusId, project.issueStatuses.find(s => s.title === 'done')!.statusId]);
   await page.goto(url + '/#/projects/' + project.projectId);
-  const rows = page.locator('.issues-table tbody tr');
+  const rows = issueRows(page);
   const pagination = page.getByRole('navigation', { name: 'Issue pagination' });
   const previous = pagination.getByRole('button', { name: 'Previous', exact: true });
   const next = pagination.getByRole('button', { name: 'Next', exact: true });
@@ -628,7 +624,7 @@ test('issue pagination: sizes, navigation, filters, and shrinking results', asyn
   await expect(rows).toHaveCount(100);
   await expect(rows.first()).toContainText('PAGE-1001');
   await expect(pagination).toContainText('1–100 of 1001 issues');
-  await expect(page.locator('.toolbar-left')).toContainText('101 complete');
+  await expect(page.locator('.filter-meta')).toContainText('101 complete');
   await expect(previous).toBeDisabled();
   await next.click();
   await expect(rows.first()).toContainText('PAGE-901');
@@ -636,7 +632,7 @@ test('issue pagination: sizes, navigation, filters, and shrinking results', asyn
   const keyHeader = page.getByRole('button', { name: 'Sort by Key', exact: true });
   await keyHeader.click();
   await expect(keyHeader.locator('..')).toHaveAttribute('aria-sort', 'ascending');
-  await expect(pagination).toContainText('Page 1 of 11');
+  await expect(pagination).toContainText('1 / 11');
   await expect(rows.first().locator('.issue-key')).toHaveText('PAGE-1');
   await next.click();
   await expect(rows.first().locator('.issue-key')).toHaveText('PAGE-101');
@@ -645,7 +641,7 @@ test('issue pagination: sizes, navigation, filters, and shrinking results', asyn
   await expect(rows.first()).toContainText('PAGE-1001');
   await size.selectOption('500');
   await expect(rows).toHaveCount(500);
-  await expect(pagination).toContainText('Page 1 of 3');
+  await expect(pagination).toContainText('1 / 3');
   await size.selectOption('1000');
   await expect(rows).toHaveCount(1000);
   await next.click();
@@ -653,26 +649,26 @@ test('issue pagination: sizes, navigation, filters, and shrinking results', asyn
   await expect(next).toBeDisabled();
   await page.getByRole('link', { name: 'Needle 1', exact: true }).click();
   await page.getByRole('button', { name: 'Back to issues' }).click();
-  await expect(pagination).toContainText('Page 2 of 2');
+  await expect(pagination).toContainText('2 / 2');
   await expect(rows).toHaveCount(1);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('link', { name: 'Needle 1', exact: true }).click();
   await page.getByRole('button', { name: 'Delete issue', exact: true }).click();
-  await expect(pagination).toContainText('Page 1 of 1');
+  await expect(pagination).toContainText('1 / 1');
   await expect(rows).toHaveCount(1000);
   await size.selectOption('100');
   await expect(rows).toHaveCount(100);
   await next.click();
-  await expect(pagination).toContainText('Page 2 of 10');
+  await expect(pagination).toContainText('2 / 10');
   await page.getByRole('textbox', { name: 'Search issues' }).fill('Needle');
   await expect(pagination).toContainText('1–100 of 100 issues');
-  await expect(pagination).toContainText('Page 1 of 1');
+  await expect(pagination).toContainText('1 / 1');
   await page.getByRole('textbox', { name: 'Search issues' }).fill('');
-  await expect(pagination).toContainText('Page 1 of 10');
+  await expect(pagination).toContainText('1 / 10');
   await next.click();
-  await expect(pagination).toContainText('Page 2 of 10');
+  await expect(pagination).toContainText('2 / 10');
   await page.getByLabel('Filter by status').selectOption({ label: 'done' });
-  await expect(pagination).toContainText('Page 1 of 1');
+  await expect(pagination).toContainText('1 / 1');
   await expect(pagination).toContainText('1–100 of 100 issues');
   await page.getByRole('textbox', { name: 'Search issues' }).fill('absent');
   await expect(rows).toHaveCount(0);
@@ -698,7 +694,7 @@ test('returning from issue details restores the table scroll position', async ({
     await search.fill('Scrollable issue');
     await expect(table).toHaveAttribute('aria-busy', 'false');
     await pagination.getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(pagination).toContainText('Page 2 of 2');
+    await expect(pagination).toContainText('2 / 2');
     await expect(table).toHaveAttribute('aria-busy', 'false');
     const issueLink = page.locator('.issue-title').nth(35);
 
@@ -708,7 +704,7 @@ test('returning from issue details restores the table scroll position', async ({
       const position = await page.evaluate(() => new Promise<{ y: number; left: number }>(resolve => {
         requestAnimationFrame(() => resolve({ y: window.scrollY, left: document.querySelector('.table-wrap')!.scrollLeft }));
       }));
-      expect(position.y).toBeGreaterThan(1000);
+      expect(position.y).toBeGreaterThan(500);
       await issueLink.click();
       await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
@@ -729,7 +725,7 @@ test('returning from issue details restores the table scroll position', async ({
       await expect(table).toHaveAttribute('aria-busy', 'false');
       await expect(search).toHaveValue('Scrollable issue');
       await expect(issueLink.locator('xpath=ancestor::tr')).toHaveAttribute('aria-current', 'true');
-      await expect(pagination).toContainText('Page 2 of 2');
+      await expect(pagination).toContainText('2 / 2');
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(position.y);
       await expect.poll(() => table.evaluate(element => element.scrollLeft)).toBe(position.left);
       await expect(issueLink).toBeInViewport();
@@ -861,9 +857,9 @@ test('issue types appear as small accessible icons in table cells', async ({ pag
     await page.request.post(endpoint, { data: { title: issueType + ' work', issueType, ...(issueType === 'Sub-Task' ? { parentIssueId: parent.issueId } : {}) } });
   }
   await page.goto(url + '/#/projects/' + project.projectId);
-  await expect(page.locator('.issues-table tbody tr')).toHaveCount(5);
+  await expect(issueRows(page)).toHaveCount(5);
   for (const type of ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story']) {
-    const cell = page.locator('.issues-table tbody tr').filter({ hasText: type + ' work' }).locator('td').nth(1);
+    const cell = issueRows(page).filter({ hasText: type + ' work' }).locator('td').nth(2);
     const icon = cell.getByRole('img', { name: type, exact: true });
     await expect(icon).toBeVisible();
     await expect(icon.locator('title')).toHaveText(type);
@@ -885,7 +881,7 @@ test('J/K select displayed issue rows and Enter opens details without intercepti
   const projectUrl = url + '/#/projects/' + project.projectId;
   await page.goto(projectUrl);
   const table = page.locator('.table-wrap');
-  const rows = page.locator('.issues-table tbody tr');
+  const rows = issueRows(page);
   const selected = page.locator('.issues-table tbody tr[aria-current="true"]');
   await expect(table).toHaveAttribute('aria-busy', 'false');
   await expect(rows.locator('.issue-key')).toHaveText([other.issueKey, parent.issueKey, child.issueKey]);
@@ -1032,7 +1028,7 @@ test('saving a status with S selects the next displayed issue before reordering 
   })).json();
   const projectUrl = url + '/#/projects/' + project.projectId;
   const table = page.locator('.table-wrap');
-  const rows = page.locator('.issues-table tbody tr');
+  const rows = issueRows(page);
   const selected = page.locator('.issues-table tbody tr[aria-current="true"]');
   const dialog = page.getByRole('dialog');
   const picker = dialog.getByRole('listbox', { name: 'Choose status' });
@@ -1044,7 +1040,7 @@ test('saving a status with S selects the next displayed issue before reordering 
     await page.goto(tableUrl);
     await expect(table).toHaveAttribute('aria-busy', 'false');
     await expect(rows.locator('.issue-key')).toHaveText([first.issueKey, next.issueKey]);
-    await rows.first().locator('td').nth(4).click();
+    await rows.first().locator('td').nth(0).click();
     await expect(selected.locator('.issue-key')).toHaveText(first.issueKey);
     await page.keyboard.press('s');
     await picker.selectOption(String(design));
@@ -1068,7 +1064,7 @@ test('saving a status with S selects the next displayed issue before reordering 
 
     if (tableUrl === projectUrl) {
       // With no following row, keep the current issue selected after it moves.
-      await rows.last().locator('td').nth(4).click();
+      await rows.last().locator('td').nth(0).click();
       await page.keyboard.press('s');
       await picker.selectOption({ label: 'ready' });
       await page.keyboard.press('Enter');
@@ -1099,7 +1095,7 @@ test('clicking issue rows selects them for keyboard navigation and preserves lin
     await expect(table).toHaveAttribute('aria-busy', 'false');
     // Clicking a plain cell must move focus out of the search field, too.
     await page.getByRole('textbox', { name: 'Search issues' }).focus();
-    await row(middle).locator('td').nth(4).click();
+    await row(middle).locator('td').nth(0).click();
     await expect(selected).toHaveAttribute('data-issue-id', String(middle.issueId));
     await expect(selected).toBeFocused();
     await page.keyboard.press('j');
@@ -1146,15 +1142,15 @@ test('Shift+K/J adjust the selected priority, retain selection, and include hidd
   await page.request.post(url + '/api/projects/' + project.projectId + '/views', { data: { title: 'Selected only', filters: { labels: ['selected'] } } });
   await page.goto(url + '/#/projects/' + project.projectId);
   const table = page.locator('.table-wrap');
-  const rows = page.locator('.issues-table tbody tr');
+  const rows = issueRows(page);
   const selected = rows.filter({ has: page.locator('.issue-key', { hasText: middle.issueKey }) });
-  const priorityOf = (issue: Issue) => page.locator(`.issues-table tr[data-issue-id="${issue.issueId}"] td`).nth(4);
+  const priorityOf = (issue: Issue) => page.locator(`.issues-table tr[data-issue-id="${issue.issueId}"] td`).nth(0);
   await expect(rows).toHaveCount(3);
   await expect(table).toHaveAttribute('aria-busy', 'false');
   await page.keyboard.press('Shift+K'); // No selection: no implicit selection or mutation.
   await expect(rows.locator('.issue-key')).toHaveText(issues.map(i => i.issueKey));
   await expect(page.locator('.issues-table tr[aria-current="true"]')).toHaveCount(0);
-  await selected.locator('td').nth(4).click();
+  await selected.locator('td').nth(0).click();
   await expect(selected).toHaveAttribute('aria-current', 'true');
 
   await page.keyboard.press('Shift+K');
@@ -1213,13 +1209,13 @@ test('keyboard selection scrolls the selected issue into view', async ({ page })
     SELECT $1,n,'Keyboard issue ' || n,$2 FROM generate_series(1,45) n`,
   [project.projectId, project.issueStatuses[0]!.statusId]);
   await page.goto(url + '/#/projects/' + project.projectId);
-  await expect(page.locator('.issues-table tbody tr')).toHaveCount(45);
+  await expect(issueRows(page)).toHaveCount(45);
   await expect(page.locator('.table-wrap')).toHaveAttribute('aria-busy', 'false');
   for (let i = 0; i < 30; i++) await page.keyboard.press('j');
   const selected = page.locator('.issues-table tr.selected');
   await expect(selected.locator('.issue-key')).toHaveText('KSCROLL-16');
   await expect(selected).toBeInViewport();
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
 
@@ -1233,9 +1229,9 @@ test('issue sorting: all sortable headers, both directions, and returning from d
   await page.request.post(endpoint, { data: { title: 'Sort D', issueNumber: 20 } });
   await page.goto(url + '/#/projects/' + project.projectId);
   const keys = page.locator('.issues-table tbody .issue-key');
-  await expect(page.locator('.issues-table th')).toContainText(['Key', 'Type', 'Title', 'Status', 'Assignee', 'Labels']);
-  await expect(page.locator('.issues-table tbody tr').filter({ hasText: 'Sort A' }).locator('td').nth(1).getByRole('img', { name: 'Bug', exact: true })).toBeVisible();
-  await expect(page.locator('.issues-table tbody tr').filter({ hasText: 'Sort A' }).locator('td').nth(2)).toHaveText('Sort A');
+  await expect(page.locator('.issues-table th')).toContainText(['Priority', 'Key', 'Type', 'Title', 'Assignee', 'Status']);
+  await expect(issueRows(page).filter({ hasText: 'Sort A' }).locator('td').nth(2).getByRole('img', { name: 'Bug', exact: true })).toBeVisible();
+  await expect(issueRows(page).filter({ hasText: 'Sort A' }).locator('td').nth(3).getByRole('link')).toHaveText('Sort A');
   await expect(page.getByRole('button', { name: 'Sort by Status', exact: true }).locator('..')).toHaveAttribute('aria-sort', 'ascending');
   await expect(keys).toHaveText(['SORT-20', 'SORT-10', 'SORT-11', 'SORT-2']);
   const orders = [
@@ -1271,17 +1267,17 @@ test('clicking table labels adds removable filters across pages and saved views'
   const view = await (await page.request.post(url + '/api/projects/' + project.projectId + '/views', { data: { title: 'Idea view', filters: { statusIds: [project.issueStatuses[0]!.statusId] } } })).json();
   const projectUrl = url + '/#/projects/' + project.projectId;
   await page.goto(projectUrl);
-  const rows = page.locator('.issues-table tbody tr');
+  const rows = issueRows(page);
   const pagination = page.getByRole('navigation', { name: 'Issue pagination' });
   const filters = page.getByRole('group', { name: 'Active label filters' });
   const frontend = () => rows.getByRole('button', { name: 'Filter by label frontend', exact: true }).first();
   const urgent = () => rows.getByRole('button', { name: 'Filter by label urgent', exact: true });
   await expect(pagination).toContainText('1–100 of 102 issues');
   await pagination.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(pagination).toContainText('Page 2 of 2');
+  await expect(pagination).toContainText('2 / 2');
   await frontend().click();
   await expect(pagination).toContainText('1–100 of 101 issues');
-  await expect(pagination).toContainText('Page 1 of 2');
+  await expect(pagination).toContainText('1 / 2');
   await expect(frontend()).toHaveAttribute('aria-pressed', 'true');
   await frontend().click();
   await expect(filters.getByRole('button')).toHaveCount(1);

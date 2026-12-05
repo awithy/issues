@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { test as base } from '@playwright/test';
+import { test as base, type Page } from '@playwright/test';
 import { hash } from 'bcryptjs';
 import pg from 'pg';
 import { randomUUID } from 'node:crypto';
@@ -36,3 +36,6 @@ export const test = base.extend<{}, { webServer: { url: string; pool: pg.Pool } 
     }
   }, { scope: 'worker' }],
 });
+
+/** Issue rows in the list, excluding status-group header rows. */
+export const issueRows = (page: Page) => page.locator('.issues-table tr[data-issue-id]');

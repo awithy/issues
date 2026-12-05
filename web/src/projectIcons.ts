@@ -1,11 +1,12 @@
 import type { Project } from '../../src/shared/types';
 
-const colors = ['#f0adad', '#f2b981', '#e8cd80', '#a9d3a7', '#8ed2cd', '#a0c3ed', '#ccaeed'];
+/** The mockup's hues, shared by project icons, avatars, and label dots. */
+export const hues = ['#7c8cff', '#4cc38a', '#f0b45a', '#f2777a', '#b48cff', '#5fa8ff', '#5fc8c0'];
 
-function projectColor(title: string) {
+export function stableColor(text: string, palette = hues) {
   let hash = 2166136261;
-  for (let i = 0; i < title.length; i++) hash = Math.imul(hash ^ title.charCodeAt(i), 16777619);
-  return colors[(hash >>> 0) % colors.length];
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return palette[(hash >>> 0) % palette.length];
 }
 
 export function projectsWithIcons(projects: Project[]) {
@@ -18,6 +19,6 @@ export function projectsWithIcons(projects: Project[]) {
   return entries.map(({ project, first, second }) => ({
     project,
     initials: counts.get(first) === 1 ? first : first + second,
-    color: projectColor(project.title),
+    color: stableColor(project.title),
   }));
 }

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiClient, ApiError } from '../../src/shared/client';
-import { DEFAULT_STATUSES, ISSUE_PAGE_SIZES, type IssuePageSize, type IssueSort, type IssueSortColumn, type Issue, type Project, type ProjectView, type ViewInput } from '../../src/shared/types';
+import { DEFAULT_STATUSES, type IssuePageSize, type IssueSort, type IssueSortColumn, type Issue, type Project, type ProjectView, type ViewInput } from '../../src/shared/types';
 import { ErrorNotice, Modal, message } from './ui';
 import { IssueDetail } from './IssueDetail';
 import { QuickCreateIssue, type IssueDraft } from './QuickCreateIssue';
 import { IssueStatusPicker } from './IssueStatusPicker';
 import { AddSubTasks } from './AddSubTasks';
-import { IssueTypeIcon } from './IssueTypeIcon';
+import { IssueFilterBar, IssueTable, useGroupByStatus } from './IssueTable';
 import { ProjectSettings } from './ProjectSettings';
 import { ViewSettings } from './ViewSettings';
 import { AppSidebar } from './AppSidebar';
@@ -55,6 +55,7 @@ export function App() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [labelFilters, setLabelFilters] = useState<string[]>([]);
+  const [groupByStatus, setGroupByStatus] = useGroupByStatus();
   const [revision, setRevision] = useState(0);
   const [changing, setChanging] = useState<number>();
   const [statusPickerIssue, setStatusPickerIssue] = useState<Issue>();
@@ -198,59 +199,30 @@ export function App() {
         }}
         onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId, route.board); }} /></div>
         : <>
-          <div className="table-toolbar">
-            <div className="filters"><input aria-label="Search issues" placeholder="Search issues…" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-              {!route.board && <select aria-label="Filter by status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">All statuses</option>{project.issueStatuses.map(s => <option key={s.statusId} value={s.statusId}>{s.title}</option>)}</select>}
-            </div>
-            <div className="toolbar-left muted small">{total} issues · {complete} complete</div>
-          </div>
-          {labelFilters.length > 0 && <div className="label-filters" role="group" aria-label="Active label filters"><span className="muted small">Labels (all):</span>{labelFilters.map(label => <button className="label" key={label} aria-label={'Remove label filter ' + label} onClick={() => { setLabelFilters(previous => previous.filter(value => value !== label)); setPage(1); }}>{label}<span aria-hidden="true">×</span></button>)}</div>}
-          {route.board ? <>
-            <IssueBoard issues={issues} loading={loading} columns={boardColumns} statuses={project.issueStatuses} boardRef={tableRef} changing={changing} issueHref={issueHref}
-              onChangeStatus={async (issue, statusId) => {
-                try { await changeIssueStatus(issue, statusId); } catch (error) { setError(message(error)); }
-              }}
-              onMove={async (issue, statusId, beforeIssueId) => {
-                setError('');
-                try { await api.moveIssue(issue.issueId, statusId, beforeIssueId); }
-                catch (error) { setError(message(error)); }
-                finally { setRevision(r => r + 1); }
-              }} />
-            <p className="table-hint">Drag cards between columns to change status, or up and down to change priority. Sub-Tasks are grouped in a lane under their parent and stay in that lane.</p>
-          </> : <>
-          <div className="table-wrap" ref={tableRef} aria-busy={loading}><table className="issues-table"><thead><tr><SortHeader column="key" title="Key" sort={sort} onSort={sortIssues} /><SortHeader column="type" title="Type" sort={sort} onSort={sortIssues} /><th>Title</th><SortHeader column="status" title="Status" sort={sort} onSort={sortIssues} /><th scope="col" title="Lower numbers come first within each status">Priority</th><SortHeader column="assignee" title="Assignee" sort={sort} onSort={sortIssues} /><th>Labels</th><th scope="col" aria-label="Actions" /></tr></thead>
-            <tbody>{issueRows.map(({ issue, depth }) => <tr key={issue.issueId} data-issue-id={issue.issueId} tabIndex={-1} className={selectedIssueId === issue.issueId ? 'selected' : undefined} aria-current={selectedIssueId === issue.issueId ? 'true' : undefined} onClick={event => {
-              setSelectedIssueId(issue.issueId);
-              if (!(event.target instanceof Element && event.target.closest('a, button, input, textarea, select, [contenteditable], [role="button"]'))) event.currentTarget.focus({ preventScroll: true });
-            }}><td style={{ paddingInlineStart: 18 + depth * 24 }}><a className="issue-key" href={'#' + projectPath(project.projectId, route.viewId, issue.issueKey)}>{issue.issueKey}</a></td>
-              <td style={{ paddingInlineStart: 18 + depth * 24 }}><IssueTypeIcon type={issue.issueType} /></td>
-              <td style={{ paddingInlineStart: 18 + depth * 24 }}><a className="issue-title" href={'#' + projectPath(project.projectId, route.viewId, issue.issueKey)}>{issue.title}</a>{issue.blocked && <span className="blocked-badge">Blocked</span>}{issue.attachments.length > 0 && <span className="file-count" title="Attachments"> ↗ {issue.attachments.length}</span>}</td>
-              <td><select className={'status-pill ' + (issue.status.title.toLowerCase() === 'in progress' ? 'in-progress' : issue.status.isComplete ? 'complete' : '')} aria-label={'Status of ' + issue.issueKey} value={issue.status.statusId} disabled={changing === issue.issueId} onChange={async event => {
-                try { await changeIssueStatus(issue, Number(event.target.value)); }
-                catch (error) { setError(message(error)); }
-              }}>{project.issueStatuses.map(s => <option key={s.statusId} value={s.statusId}>{s.title}</option>)}</select></td>
-              <td>{issue.priority}</td>
-              <td><span className={!issue.assignee ? 'muted' : ''}>{issue.assignee || 'Unassigned'}</span></td>
-              <td><div className="labels">{issue.labels.map((label, index) => <button className="label" key={index} aria-label={'Filter by label ' + label} aria-pressed={labelFilters.includes(label)} onClick={() => { setLabelFilters(previous => previous.includes(label) ? previous : [...previous, label]); setPage(1); }}>{label}</button>)}</div></td>
-              <td className="issue-actions"><button className="ghost" aria-label={'Add sub-tasks to ' + issue.issueKey} aria-keyshortcuts={selectedIssueId === issue.issueId ? 'Shift+N' : undefined} title="Add sub-tasks" onClick={() => setSubTaskParent(issue)}><IssueTypeIcon type="Sub-Task" /></button></td>
-            </tr>)}</tbody></table>
-            {!issues.length && <div className="empty-state"><span className="empty-icon">☷</span><h3>{loading ? 'Loading issues…' : view || search || statusFilter || labelFilters.length ? 'No matching issues' : 'A fresh start'}</h3>
-              {!loading && <><p>{view || search || statusFilter || labelFilters.length ? 'Try different search, status, or label filters, or edit the view filters.' : 'Create your first issue and give the work a place to live.'}</p>{!view && !search && !statusFilter && !labelFilters.length && <button className="secondary" onClick={() => setQuickCreate(true)}>Create first issue</button>}</>}
-            </div>}
-          </div>
-          <nav className="pagination" aria-label="Issue pagination">
-            <label>Items per page <select value={pageSize} onChange={event => { setPageSize(Number(event.target.value) as IssuePageSize); setPage(1); }}>
-              {ISSUE_PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
-            </select></label>
-            <span className="muted small" aria-live="polite">{loading ? 'Loading issues…' : total ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total} issues` : '0 issues'}</span>
-            <div className="pagination-actions">
-              <button className="secondary" disabled={loading || page <= 1} onClick={() => setPage(p => p - 1)}>Previous</button>
-              <span className="small">Page {page} of {pageCount}</span>
-              <button className="secondary" disabled={loading || page >= pageCount} onClick={() => setPage(p => p + 1)}>Next</button>
-            </div>
-          </nav>
-          <p className="table-hint">Click a row to select it, or an issue key/title to edit details. Click a label to filter. Click Key, Type, Status, or Assignee to sort. Status sorting uses priority within each status (lower first). Sub-Tasks stay visible regardless of status when their parent matches the filters, and are grouped beneath parents on this page. Other filters still apply.</p>
-          </>}
+          <IssueFilterBar project={project} board={route.board} sort={sort} total={total} complete={complete}
+            search={search} onSearch={value => { setSearch(value); setPage(1); }}
+            statusFilter={statusFilter} onStatusFilter={value => { setStatusFilter(value); setPage(1); }}
+            labelFilters={labelFilters} onRemoveLabel={label => { setLabelFilters(previous => previous.filter(value => value !== label)); setPage(1); }}
+            groupByStatus={groupByStatus} onGroupByStatus={setGroupByStatus} />
+          {route.board ? <IssueBoard issues={issues} loading={loading} columns={boardColumns} statuses={project.issueStatuses} boardRef={tableRef} changing={changing} issueHref={issueHref}
+            onChangeStatus={async (issue, statusId) => {
+              try { await changeIssueStatus(issue, statusId); } catch (error) { setError(message(error)); }
+            }}
+            onMove={async (issue, statusId, beforeIssueId) => {
+              setError('');
+              try { await api.moveIssue(issue.issueId, statusId, beforeIssueId); }
+              catch (error) { setError(message(error)); }
+              finally { setRevision(r => r + 1); }
+            }} />
+          : <IssueTable project={project} rows={issueRows} loading={loading} grouped={groupByStatus && sort.sortBy === 'status'} sort={sort} onSort={sortIssues}
+            selectedIssueId={selectedIssueId} onSelect={setSelectedIssueId} changing={changing}
+            onChangeStatus={async (issue, statusId) => {
+              try { await changeIssueStatus(issue, statusId); } catch (error) { setError(message(error)); }
+            }}
+            labelFilters={labelFilters} onAddLabelFilter={label => { setLabelFilters(previous => previous.includes(label) ? previous : [...previous, label]); setPage(1); }}
+            onAddSubTasks={setSubTaskParent} issueHref={issueHref} tableRef={tableRef}
+            filtered={!!view || !!search || !!statusFilter || labelFilters.length > 0} onCreate={() => setQuickCreate(true)}
+            pagination={{ page, pageSize, total, pageCount, onPage: setPage, onPageSize: size => { setPageSize(size); setPage(1); } }} />}
         </> : <div className="welcome"><span className="empty-icon">▦</span><h1>{projectsLoading ? 'Loading projects…' : route.projectId ? 'Project not found' : 'Make room for the work.'}</h1><p className="muted">Start with a project. Add issues. Keep moving.</p><button className="primary" onClick={() => setCreateProject(true)}>+ Create project</button></div>}
     </main>
     {projectPicker && <ProjectPicker projects={projects} onClose={() => setProjectPicker(false)}
@@ -285,14 +257,6 @@ export function App() {
     {settings && project && <ProjectSettings api={api} project={project} onClose={() => setSettings(false)} onSaved={() => { void refreshProjects().catch(error => setError(message(error))); setRevision(r => r + 1); }}
       onDeleted={() => { void refreshProjects().then(list => navigate(list[0]?.projectId)).catch(error => setError(message(error))); }} />}
   </div>;
-}
-function SortHeader({ column, title, sort, onSort }: { column: IssueSortColumn; title: string; sort: IssueSort; onSort: (column: IssueSortColumn) => void }) {
-  const active = sort.sortBy === column;
-  return <th scope="col" aria-sort={active ? sort.sortDirection === 'asc' ? 'ascending' : 'descending' : 'none'}>
-    <button className="sort-header" onClick={() => onSort(column)} aria-label={'Sort by ' + title} title={'Sort by ' + title + (active && sort.sortDirection === 'asc' ? ' descending' : ' ascending')}>
-      {title}<span aria-hidden="true">{active ? sort.sortDirection === 'asc' ? '↑' : '↓' : '↕'}</span>
-    </button>
-  </th>;
 }
 function Login({ api, initialError, onLogin }: { api: ApiClient; initialError: string; onLogin: (username: string) => void }) {
   const [username, setUsername] = useState(''); const [password, setPassword] = useState('');

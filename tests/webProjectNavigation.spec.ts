@@ -1,4 +1,4 @@
-import { test, expect } from './webTest.js';
+import { test, expect, issueRows } from './webTest.js';
 import type { Issue, Project } from '../src/shared/types.js';
 
 let url: string;
@@ -103,7 +103,7 @@ test('saved views: sidebar, persisted filters, shared table and editing/deletion
     { title: 'Wrong type', issueType: 'Story', labels },
   ]) await page.request.post(url + '/api/projects/' + project.projectId + '/issues', { data });
   await page.goto(url + '/#/projects/' + project.projectId);
-  const rows = page.locator('.issues-table tbody tr');
+  const rows = issueRows(page);
   await expect(rows).toHaveCount(5);
   await expect(page.getByText('Everything that needs to happen, in one place.', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Actions for View project (VIEW)' }).click();
@@ -123,7 +123,7 @@ test('saved views: sidebar, persisted filters, shared table and editing/deletion
   await expect(page.locator('.project-nav-group').filter({ hasText: 'View project' }).getByRole('link', { name: 'Urgent work', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(rows).toHaveCount(2);
   await expect(rows).toContainText(['Matching bug', 'Matching task']);
-  await expect(page.locator('.toolbar-left')).toContainText('1 complete');
+  await expect(page.locator('.filter-meta')).toContainText('1 complete');
   await page.reload();
   await expect(rows).toHaveCount(2);
   await page.getByRole('link', { name: 'Matching bug', exact: true }).click();
@@ -190,7 +190,7 @@ test('duplicating a view copies saved filters and leaves the original independen
   const copyUrl = page.url();
   expect(copyUrl).not.toBe(url + '/#/projects/' + project.projectId + '/views/' + source.viewId);
   await expect(page.getByRole('link', { name: 'Copy of Urgent work', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.issues-table tbody tr')).toHaveCount(1);
+  await expect(issueRows(page)).toHaveCount(1);
   await page.reload();
   await page.getByRole('button', { name: 'Edit view', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Edit view', exact: true });
@@ -198,9 +198,9 @@ test('duplicating a view copies saved filters and leaves the original independen
   await editor.getByLabel('Labels', { exact: true }).fill('different');
   await editor.getByRole('button', { name: 'Save view', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Independent copy', exact: true })).toBeVisible();
-  await expect(page.locator('.issues-table tbody tr')).toHaveCount(0);
+  await expect(issueRows(page)).toHaveCount(0);
   expect(await (await page.request.get(endpoint + '/' + source.viewId)).json()).toEqual(source);
   await page.getByRole('link', { name: 'Urgent work', exact: true }).click();
-  await expect(page.locator('.issues-table tbody tr')).toHaveCount(1);
+  await expect(issueRows(page)).toHaveCount(1);
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });

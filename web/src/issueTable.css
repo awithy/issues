@@ -1,0 +1,76 @@
+/* Filter bar shared by the table and board. */
+.filter-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 40px; padding: 6px 20px; border-bottom: 1px solid var(--border); }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px dashed var(--input-border); border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 400; }
+.chip:hover { background: var(--surface-hover); color: var(--text); }
+.chip.set { border-style: solid; background: var(--surface-raised); color: var(--text); }
+.chip:disabled { opacity: .45; }
+.chip:disabled:hover { background: transparent; color: var(--muted); }
+.chip-x { color: var(--faint); }
+select.chip { padding-right: 4px; cursor: pointer; }
+select.chip:focus, .search-chip:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+.search-chip { cursor: text; }
+.search-chip span { color: var(--faint); }
+.search-chip input { width: 180px; padding: 0; border: 0; background: transparent; font-size: 12px; }
+.search-chip input:focus { box-shadow: none; }
+.filter-bar .label-filters { display: contents; }
+.filter-meta { margin-left: auto; color: var(--faint); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Issue table. Rows are separated by lines only; the page scrolls, so the header sticks to the viewport. */
+.issues-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.issues-table thead th { position: sticky; top: 0; z-index: 2; height: 32px; padding: 0 12px; background: var(--background); border-bottom: 1px solid var(--border); color: var(--faint); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.issues-table thead th:first-child, .issues-table td:first-child { padding-left: 20px; }
+.issues-table thead th:last-child, .issues-table td:last-child { padding-right: 16px; }
+.issues-table .sort-header { padding: 0; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; gap: 4px; }
+.issues-table .sort-header:hover, .issues-table th[aria-sort="ascending"] .sort-header, .issues-table th[aria-sort="descending"] .sort-header { color: var(--text); }
+.issues-table th[aria-sort="none"] .sort-arrow { visibility: hidden; }
+.issues-table th[aria-sort="none"] .sort-header:hover .sort-arrow, .issues-table th[aria-sort="none"] .sort-header:focus-visible .sort-arrow { visibility: visible; }
+.issues-table td { height: 38px; padding: 4px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.issues-table tbody tr:hover { background: #ffffff05; }
+.issues-table tbody tr.selected { background: var(--accent-subtle); box-shadow: inset 2px 0 var(--accent); }
+.issues-table tbody tr:focus-visible { outline: none; }
+.issues-table .priority-cell { width: 1%; color: var(--faint); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.issues-table .key-cell { width: 1%; white-space: nowrap; }
+.issues-table .issue-key { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.issues-table .issue-key:hover { color: var(--text); text-decoration: none; }
+.issues-table .type-cell { width: 1%; }
+.issues-table .title-cell { position: relative; width: 100%; max-width: 0; }
+.title-cell-content { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.issues-table .issue-title { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 400; color: var(--text); }
+.issues-table .issue-title:hover { color: var(--accent); text-decoration: none; }
+.issues-table .sub-task .issue-title { color: #cfd3dd; }
+.title-tags { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+/* Tree connector from the parent row down to this Sub-Task's title. */
+.issues-table .title-cell.sub-task::before { content: ""; position: absolute; left: calc(var(--indent) - 16px); top: 0; width: 9px; height: 50%; border-left: 1px solid var(--input-border); border-bottom: 1px solid var(--input-border); border-bottom-left-radius: 5px; }
+.issues-table .assignee-cell { width: 1%; max-width: 180px; }
+.issues-table .status-cell { width: 1%; }
+.status-control { display: flex; align-items: center; gap: 6px; }
+.status-select { padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.status-select:hover { background: var(--surface-hover); color: var(--text); }
+.issues-table .issue-actions { width: 1%; white-space: nowrap; }
+.issues-table .issue-actions button { padding: 4px 6px; }
+.issues-table .issue-actions .issue-type-icon { opacity: .4; }
+.issues-table tbody tr:hover .issue-actions .issue-type-icon, .issues-table tbody tr.selected .issue-actions .issue-type-icon, .issues-table .issue-actions button:focus-visible .issue-type-icon { opacity: 1; }
+
+/* Status sections. */
+.issues-table .status-group th { position: sticky; top: 32px; z-index: 1; height: 32px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; font-weight: 500; text-align: left; }
+.status-group-heading { display: flex; align-items: center; gap: 8px; }
+.status-group-count { color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* Pagination pinned to the bottom of the list. */
+.pagination { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: auto; padding: 6px 20px; border-top: 1px solid var(--border); background: var(--background); color: var(--faint); font-size: 12px; }
+.pagination .page-size { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.pagination select { padding: 2px 4px; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
+.pagination-actions { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.pagination button { padding: 2px 8px; font-size: 12px; }
+
+/* The header only sticks when the wrapper isn't its own scroll container. */
+@media (min-width: 721px) { .table-wrap:has(> .issues-table) { overflow: visible; } }
+@media (max-width: 720px) {
+  .filter-bar, .pagination { padding-left: 16px; padding-right: 16px; }
+  .search-chip { flex: 1; }
+  .search-chip input { width: 100%; min-width: 0; }
+  .filter-meta { margin-left: 0; width: 100%; }
+  .issues-table { min-width: 650px; }
+  .issues-table thead th { position: static; }
+  .issues-table .status-group th { position: static; }
+}
