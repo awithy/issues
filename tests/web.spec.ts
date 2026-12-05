@@ -654,6 +654,60 @@ test('returning from issue details restores the table scroll position', async ({
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
 
+test('Sparks-style shortcut help works on lists and issue details without interrupting typing', async ({ page }, testInfo) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Shortcut help', key: 'HELP' } })).json() as Project;
+  const endpoint = url + '/api/projects/' + project.projectId;
+  const issue = await (await page.request.post(endpoint + '/issues', { data: { title: 'Learn the shortcuts' } })).json() as Issue;
+  const view = await (await page.request.post(endpoint + '/views', { data: { title: 'Keyboard work' } })).json();
+  await page.goto(url + '/#/projects/' + project.projectId + '/views/' + view.viewId);
+  const trigger = page.getByRole('button', { name: 'Keyboard shortcuts' });
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  if (testInfo.project.name === 'desktop') {
+    await trigger.click();
+    await expect(help.getByText('Select next / previous row')).toBeVisible();
+    await page.mouse.click(4, 4);
+    await expect(help).toBeHidden();
+    await expect(trigger).toBeFocused();
+  } else {
+    await expect(trigger).toBeHidden();
+  }
+
+  const search = page.getByRole('textbox', { name: 'Search issues' });
+  await search.press('Shift+Slash');
+  await expect(search).toHaveValue('?');
+  await expect(help).toBeHidden();
+  await search.clear();
+  const create = page.getByRole('button', { name: '+ Create issue' });
+  await create.focus();
+  await page.keyboard.press('Shift+Slash');
+  await expect(help.getByText('Open status picker')).toBeVisible();
+  await page.keyboard.press('n');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.keyboard.press('Shift+Slash');
+  await expect(help).toBeHidden();
+  await expect(create).toBeFocused();
+
+  await create.click();
+  const quick = page.getByRole('dialog', { name: 'Create issue' });
+  await quick.getByRole('button', { name: 'Cancel' }).focus();
+  await page.keyboard.press('Shift+Slash');
+  await expect(help).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(quick).toBeHidden();
+
+  await page.getByRole('link', { name: issue.issueKey, exact: true }).click();
+  const back = page.getByRole('button', { name: 'Back to issues' });
+  await back.focus();
+  await page.keyboard.press('Shift+Slash');
+  await expect(help.getByText('Save issue', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(back).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(issue.title);
+  await page.request.delete(endpoint);
+});
+
 test('quick create supports a keyboard-only workflow and keeps the current list and search', async ({ page }) => {
   await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Quick capture', key: 'QUICK' } })).json() as Project;

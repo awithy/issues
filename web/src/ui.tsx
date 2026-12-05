@@ -3,14 +3,19 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 export const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 export function ErrorNotice({ error }: { error: string }) { return error ? <div className="error" role="alert">{error}</div> : null; }
-export function Modal({ title, children, onClose, className, busy = false }: { title: string; children: ReactNode; onClose: () => void; className?: string; busy?: boolean }) {
+export function Modal({ title, children, onClose, className, busy = false, dismissOnBackdrop = false }: { title: string; children: ReactNode; onClose: () => void; className?: string; busy?: boolean; dismissOnBackdrop?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current!; dialog.showModal();
     return () => dialog.close();
   }, []);
   function close() { if (busy) return; ref.current?.close(); onClose(); }
-  return <dialog ref={ref} className={className} aria-label={title} onCancel={event => { event.preventDefault(); close(); }}>
+  return <dialog ref={ref} className={className} aria-label={title} onCancel={event => { event.preventDefault(); close(); }}
+    onClick={dismissOnBackdrop ? event => {
+      if (event.target !== event.currentTarget) return;
+      const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close();
+    } : undefined}>
     <div className="modal-heading"><h2>{title}</h2><button type="button" className="ghost" aria-label="Close dialog" disabled={busy} onClick={close}>✕</button></div>
     {children}
   </dialog>;

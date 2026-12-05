@@ -9,6 +9,7 @@ import { AddSubTasks } from './AddSubTasks';
 import { IssueTypeIcon } from './IssueTypeIcon';
 import { ProjectSettings } from './ProjectSettings';
 import { ViewSettings } from './ViewSettings';
+import { ShortcutHelp } from './ShortcutHelp';
 import { groupIssueRows } from './issueRows';
 import { useIssueTableScroll } from './useIssueTableScroll';
 import { useIssueTableKeyboard } from './useIssueTableKeyboard';
@@ -202,9 +203,10 @@ export function App() {
               <button className="secondary" disabled={loading || page >= pageCount} onClick={() => setPage(p => p + 1)}>Next</button>
             </div>
           </nav>
-          <p className="table-hint">Click a row to select it, or an issue key/title to edit details. Press N to create an issue. Use J/K to move selection and Enter to open it. Shift+K raises priority; Shift+J lowers it, shifting conflicts within the same status. Press S to change status, then ↑/↓ and Enter to save (Esc cancels), or use the status dropdown. Click a label to filter. Click Key, Type, Status, or Assignee to sort. Status sorting uses priority within each status (lower first). Sub-Tasks stay visible regardless of status when their parent matches the filters, and are grouped beneath parents on this page. Other filters still apply.</p>
+          <p className="table-hint">Click a row to select it, or an issue key/title to edit details. Click a label to filter. Click Key, Type, Status, or Assignee to sort. Status sorting uses priority within each status (lower first). Sub-Tasks stay visible regardless of status when their parent matches the filters, and are grouped beneath parents on this page. Other filters still apply.</p>
         </> : <div className="welcome"><span className="empty-icon">▦</span><h1>{projectsLoading ? 'Loading projects…' : route.projectId ? 'Project not found' : 'Make room for the work.'}</h1><p className="muted">Start with a project. Add issues. Keep moving.</p><button className="primary" onClick={() => setCreateProject(true)}>+ Create project</button></div>}
     </main></div>
+    {tableKey && <ShortcutHelp key={tableKey} />}
     {quickCreate && project && !route.issue && !viewMissing && <QuickCreateIssue api={api} projectId={project.projectId}
       onClose={() => setQuickCreate(false)}
       onCreated={issue => {
