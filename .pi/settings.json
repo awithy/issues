@@ -1,0 +1,5 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "claude-bridge",
+  "defaultModel": "claude-opus-5-5"
+}
