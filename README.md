@@ -174,7 +174,7 @@ Use absolute file paths, not `~` or `$HOME` in JSON. Precedence is flags, enviro
 
 ### Saved views
 
-Click **+ New view** beneath a project in the sidebar, give it a title, and choose its filters. Views use the same issue table; **Edit view** changes the title/filters or deletes the view without deleting issues. **Duplicate view** opens a copy with the same saved filters and a default “Copy of …” title; edit it if needed, then create it in the same project. The original view and issues are unchanged. Filters combine with AND across categories; an empty category matches everything. Labels are exact and case-sensitive. Views persist in the database and are shared with all users.
+Open the **⋯** menu on a project row in the sidebar, choose **New view**, then give the view a title and choose its filters. Views use the same issue table; **Edit view** changes the title/filters or deletes the view without deleting issues. **Duplicate view** opens a copy with the same saved filters and a default “Copy of …” title; edit it if needed, then create it in the same project. The original view and issues are unchanged. Filters combine with AND across categories; an empty category matches everything. Labels are exact and case-sensitive. Views persist in the database and are shared with all users.
 
 ```sh
 issctl view create WEB "Urgent work" --labels frontend,urgent \

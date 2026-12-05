@@ -166,15 +166,23 @@ export function App() {
     <div className="workspace"><aside className="sidebar"><div className="sidebar-heading"><span>PROJECTS</span><button className="ghost" aria-label="Create project" onClick={() => setCreateProject(true)}>+</button></div>
       <nav aria-label="Projects">{projectLinks.map(({ project: p, initials, color }) => {
         const expanded = route.projectId === p.projectId;
+        const actionsId = 'project-actions-' + p.projectId;
         return <div className="project-nav-group" key={p.projectId}>
-          <a className={'project-link ' + (expanded && !route.viewId ? 'selected' : '')} href={'#' + projectPath(p.projectId)}
-            aria-expanded={expanded} aria-current={expanded && !route.viewId && !route.issue ? 'page' : undefined}>
-            <span className="project-icon" aria-hidden="true" style={{ backgroundColor: color }}>{initials}</span>
-            <strong>{p.title}</strong><small>{p.key}</small>
-          </a>
-          {expanded && <div className="project-views">{p.views.map(v => <a key={v.viewId} className={'view-link ' + (route.viewId === v.viewId ? 'selected' : '')} aria-current={route.viewId === v.viewId ? 'page' : undefined} href={'#' + projectPath(p.projectId, v.viewId)}>{v.title}</a>)}
-            <button className="ghost new-view-link" aria-label={'Create view under ' + p.title} onClick={() => setViewEditor({ projectId: p.projectId })}>+ New view</button>
-          </div>}
+          <div className={'project-row' + (expanded && !route.viewId ? ' selected' : '')}>
+            <a className="project-link" href={'#' + projectPath(p.projectId)}
+              aria-expanded={expanded} aria-current={expanded && !route.viewId && !route.issue ? 'page' : undefined}>
+              <span className="project-icon" aria-hidden="true" style={{ backgroundColor: color }}>{initials}</span>
+              <strong>{p.title}</strong><small>{p.key}</small>
+            </a>
+            <button type="button" className="ghost project-actions-trigger" aria-label={'Actions for ' + p.title + ' (' + p.key + ')'} popoverTarget={actionsId}>⋯</button>
+            <div id={actionsId} className="project-actions" popover="auto">
+              <button type="button" className="ghost" onClick={event => {
+                event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
+                setViewEditor({ projectId: p.projectId });
+              }}>New view</button>
+            </div>
+          </div>
+          {expanded && p.views.length > 0 && <div className="project-views">{p.views.map(v => <a key={v.viewId} className={'view-link ' + (route.viewId === v.viewId ? 'selected' : '')} aria-current={route.viewId === v.viewId ? 'page' : undefined} href={'#' + projectPath(p.projectId, v.viewId)}>{v.title}</a>)}</div>}
         </div>;
       })}</nav>
       {!projects.length && <p className="muted small">{projectsLoading ? 'Loading projects…' : 'Your projects will appear here.'}</p>}
