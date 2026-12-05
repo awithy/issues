@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISS-21 · Mockup 4 · Terminal</title>
+<style>
+:root{
+  --bg:#161412; --panel:#1c1a17; --hover:#24211d; --line:#2e2a25; --text:#e9e1d3; --muted:#9b917f; --faint:#665e52;
+  --amber:#ffb454; --green:#9ccc65; --red:#ff6e6e; --cyan:#73c7d0; --purple:#c792ea;
+  font-family:"JetBrains Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12.5px; color:var(--text); background:var(--bg); color-scheme:dark;
+}
+*{box-sizing:border-box} body{margin:0;height:100vh;display:grid;grid-template-rows:34px 1fr 26px;grid-template-columns:210px 1fr}
+button,input,select{font:inherit;color:inherit}
+header{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+header .brand{color:var(--amber);font-weight:700}
+header .path{color:var(--muted)} header .path b{color:var(--text);font-weight:400}
+header .cmd{flex:1;max-width:520px;margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);padding:4px 10px;color:var(--faint)}
+header .cmd b{color:var(--amber)}
+header .user{color:var(--muted)}
+aside{border-right:1px solid var(--line);padding:10px 0;overflow:auto}
+aside .h{color:var(--faint);padding:4px 14px 8px}
+aside a{display:flex;gap:8px;padding:3px 14px;color:var(--muted);text-decoration:none;white-space:nowrap}
+aside a:hover{background:var(--hover)}
+aside a.on{color:var(--bg);background:var(--amber)}
+aside a .k{margin-left:auto;opacity:.6}
+aside a.v{padding-left:30px}
+aside a.v:before{content:"└ ";color:var(--faint);margin-left:-16px}
+aside .h2{color:var(--faint);padding:18px 14px 6px}
+aside .s{display:flex;justify-content:space-between;padding:2px 14px;color:var(--muted)}
+aside .bar{display:inline-block;height:8px;background:currentColor;vertical-align:middle}
+main{display:flex;flex-direction:column;min-width:0}
+.tabs{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.tabs a{padding:7px 14px;color:var(--muted);text-decoration:none;border-right:1px solid var(--line)}
+.tabs a.on{color:var(--amber);background:var(--panel);box-shadow:inset 0 -2px var(--amber)}
+.tabs .sp{flex:1}
+.tabs .f{padding:0 14px;color:var(--faint)}
+.tabs .f b{color:var(--cyan);font-weight:400}
+.tabs button{background:var(--amber);color:var(--bg);border:0;padding:7px 14px;font-weight:700;cursor:pointer}
+.list{flex:1;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:var(--bg);text-align:left;font-weight:400;color:var(--faint);padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:4px 10px;white-space:nowrap;border-bottom:1px solid #ffffff06}
+tr:hover td{background:var(--hover)}
+tr.sel td{background:#ffb4541a}
+tr.sel td:first-child{box-shadow:inset 2px 0 var(--amber)}
+tr.sel td:first-child:before{content:"▶ ";color:var(--amber)}
+.key{color:var(--cyan)}
+.t{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis}
+tr.sub .t .tree{color:var(--faint)}
+.st{display:inline-block;min-width:13ch}
+.lab{color:var(--purple)}
+.lab:before{content:"#";opacity:.6}
+.blk{color:var(--bg);background:var(--red);padding:0 5px;margin-left:8px;font-weight:700}
+.att{color:var(--faint);margin-left:8px}
+.pr{color:var(--faint);text-align:right}
+.none{color:var(--faint)}
+footer{grid-column:1/-1;display:flex;gap:18px;align-items:center;padding:0 14px;background:var(--amber);color:var(--bg)}
+footer span b{background:var(--bg);color:var(--amber);padding:0 5px;margin-right:4px}
+footer .sp{flex:1}
+.tag{position:fixed;right:14px;bottom:34px;color:var(--faint);border:1px solid var(--line);padding:2px 8px;background:var(--panel)}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">▍issues</span>
+  <span class="path">~/<b>ISS</b>/all</span>
+  <div class="cmd"><b>:</b> type a command or issue key… <span style="margin-left:auto">⌘K</span></div>
+  <span class="user">adrian@issues</span>
+</header>
+<aside>
+  <div class="h">-- projects --</div>
+  <a class="on" href="#">Issues<span class="k">ISS</span></a>
+  <a class="v" href="#">Frontend polish</a>
+  <a class="v" href="#">Bugs</a>
+  <a href="#">Website<span class="k">WEB</span></a>
+  <a href="#">Mobile app<span class="k">MOB</span></a>
+  <a href="#">Infrastructure<span class="k">OPS</span></a>
+  <div class="h2">-- status --</div>
+  <div class="s" style="color:var(--amber)"><span>in progress</span><span><i class="bar" style="width:30px"></i> 3</span></div>
+  <div class="s" style="color:var(--purple)"><span>in design</span><span><i class="bar" style="width:10px"></i> 1</span></div>
+  <div class="s" style="color:var(--cyan)"><span>ready</span><span><i class="bar" style="width:20px"></i> 2</span></div>
+  <div class="s"><span>backlog</span><span><i class="bar" style="width:40px"></i> 4</span></div>
+  <div class="s" style="color:var(--faint)"><span>idea</span><span><i class="bar" style="width:10px"></i> 1</span></div>
+  <div class="s" style="color:var(--green)"><span>done</span><span><i class="bar" style="width:10px"></i> 1</span></div>
+</aside>
+<main>
+  <div class="tabs"><a class="on" href="#">[t]able</a><a href="#">[b]oard</a><span class="sp"></span>
+    <span class="f">filter: <b>status!=archived</b> &nbsp;sort: <b>status,priority</b></span>
+    <button>[n] new issue</button></div>
+  <div class="list"><table>
+    <thead><tr><th>KEY</th><th>TYPE</th><th>TITLE</th><th>STATUS</th><th class="pr">PRI</th><th>ASSIGNEE</th><th>LABELS</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</main>
+<footer>
+  <span><b>j/k</b>move</span><span><b>↵</b>open</span><span><b>s</b>status</span><span><b>⇧j/k</b>priority</span><span><b>⇧n</b>sub-task</span><span><b>p</b>project</span><span><b>?</b>help</span>
+  <span class="sp"></span><span>12 issues · 1 done · page 1/1 · 100/page</span>
+</footer>
+<div class="tag">mockup 4 · terminal</div>
+<script>
+const rows=[
+ ['ISS-18','Bug','Status picker loses focus after save',1,'in progress','bob',['web','keyboard'],{blocked:1}],
+ ['ISS-23','Task','Keyboard shortcut overlay',2,'in progress','adrian',['keyboard'],{}],
+ ['ISS-21','Story','Update design',0,'in design','adrian',['design','ui'],{sel:1}],
+ ['ISS-27','Sub-Task','Create 5 HTML mockups',0,'in progress','adrian',['design'],{sub:1}],
+ ['ISS-28','Sub-Task','Pick a direction and design tokens',1,'backlog','adrian',[],{sub:1}],
+ ['ISS-29','Sub-Task','Apply new styles to the issue table',2,'backlog','',[],{sub:1,last:1}],
+ ['ISS-24','Task','Add CSV export to the CLI',0,'ready','bob',['cli'],{}],
+ ['ISS-19','Issue','Board lanes collapse on narrow screens',1,'ready','External designer',['board','mobile'],{att:2}],
+ ['ISS-22','Task','Upgrade to Postgres 17',0,'backlog','',['ops'],{}],
+ ['ISS-25','Issue','Show resolution date in the issue table',1,'backlog','',[],{}],
+ ['ISS-26','Story','Email notifications for assignees',0,'idea','',[],{}],
+ ['ISS-15','Bug','Pagination resets when sorting',3,'done','bob',['web'],{}],
+];
+const TYPE={Bug:['bug','var(--red)'],Issue:['issue','var(--muted)'],Task:['task','var(--cyan)'],'Sub-Task':['sub','var(--cyan)'],Story:['story','var(--green)']};
+const STATUS={'in progress':'var(--amber)','in design':'var(--purple)','ready':'var(--cyan)','backlog':'var(--muted)','idea':'var(--faint)','done':'var(--green)'};
+document.getElementById('rows').innerHTML=rows.map(([k,t,title,p,s,who,labels,o])=>`<tr class="${o.sub?'sub ':''}${o.sel?'sel':''}"><td class="key">${k}</td><td style="color:${TYPE[t][1]}">${TYPE[t][0]}</td><td class="t">${o.sub?`<span class="tree">${o.last?'└─':'├─'} </span>`:''}${title}${o.blocked?'<span class="blk">BLOCKED</span>':''}${o.att?`<span class="att">+${o.att}f</span>`:''}</td><td><span class="st" style="color:${STATUS[s]}">● ${s}</span></td><td class="pr">${p}</td><td class="${who?'':'none'}">${who||'-'}</td><td>${labels.map(l=>`<span class="lab">${l}</span>`).join(' ')}</td></tr>`).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISS-21 · Mockup 1 · Refined dark</title>
+<style>
+:root{
+  --bg:#0b0d12; --panel:#101319; --raise:#151922; --hover:#1a1f2a; --line:#1f2430; --line-strong:#2a3140;
+  --text:#e8eaf0; --muted:#8a93a6; --faint:#5d6578;
+  --accent:#7c8cff; --accent-soft:#7c8cff1f;
+  --green:#4cc38a; --amber:#f0b45a; --red:#f2777a; --violet:#b48cff; --blue:#5fa8ff;
+  font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:13px; color:var(--text); background:var(--bg); color-scheme:dark;
+}
+*{box-sizing:border-box} body{margin:0;height:100vh;display:grid;grid-template-columns:232px 1fr}
+button,input,select{font:inherit;color:inherit}
+kbd{font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:2px 4px;color:var(--muted)}
+
+/* Sidebar */
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:10px 8px}
+.ws{display:flex;align-items:center;gap:8px;padding:6px 8px 12px;font-weight:600}
+.ws .mark{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#8b9bff,#5b63e6);display:grid;place-items:center;font-size:11px;color:#fff}
+.ws .user{margin-left:auto;width:22px;height:22px;border-radius:50%;background:#2a3140;display:grid;place-items:center;font-size:10px;color:var(--muted)}
+.search{display:flex;align-items:center;gap:8px;margin:0 4px 14px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;color:var(--faint)}
+.search span{flex:1}
+.section{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;color:var(--faint);font-size:11px;font-weight:500}
+.section button{background:none;border:0;color:var(--faint);cursor:pointer;font-size:14px}
+.nav a{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;color:var(--muted);text-decoration:none}
+.nav a:hover{background:var(--hover);color:var(--text)}
+.nav a.on{background:var(--hover);color:var(--text)}
+.nav .pi{width:16px;height:16px;border-radius:4px;font-size:8px;font-weight:700;display:grid;place-items:center;color:#0b0d12}
+.nav .key{margin-left:auto;font-size:11px;color:var(--faint)}
+.nav .views a{padding-left:33px;font-size:12.5px}
+.nav .views a.on{color:var(--text);background:var(--accent-soft)}
+.side-foot{margin-top:auto;padding:8px;color:var(--faint);font-size:11px;display:flex;gap:6px;align-items:center}
+
+/* Main */
+main{display:flex;flex-direction:column;min-width:0}
+.top{height:46px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line)}
+.crumb{color:var(--muted)} .crumb b{color:var(--text);font-weight:500}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px;margin-left:12px}
+.seg a{padding:3px 10px;border-radius:5px;color:var(--muted);text-decoration:none;font-size:12px}
+.seg a.on{background:var(--raise);color:var(--text);box-shadow:0 1px 0 #ffffff0d inset}
+.top .sp{flex:1}
+.btn{border:1px solid var(--line-strong);background:var(--raise);border-radius:7px;padding:5px 10px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#0b0d12;font-weight:600}
+.btn.primary kbd{border-color:#0b0d1240;color:#0b0d12aa}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 20px;border-bottom:1px solid var(--line)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px dashed var(--line-strong);border-radius:6px;padding:3px 8px;color:var(--muted);font-size:12px;cursor:pointer}
+.chip.set{border-style:solid;background:var(--raise);color:var(--text)}
+.chip.set .x{color:var(--faint)}
+.bar .meta{margin-left:auto;color:var(--faint);font-size:12px}
+
+/* Table */
+.list{flex:1;overflow:auto}
+.group{display:flex;align-items:center;gap:8px;padding:7px 20px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;font-weight:500;z-index:1}
+.group .n{color:var(--faint);font-weight:400}
+.row{display:grid;grid-template-columns:18px 64px 16px minmax(0,1fr) auto 140px 28px;gap:12px;align-items:center;height:38px;padding:0 20px;border-bottom:1px solid var(--line);cursor:default}
+.row:hover{background:#ffffff05}
+.row.sel{background:var(--accent-soft);box-shadow:inset 2px 0 var(--accent)}
+.row .pr{color:var(--faint);font-size:11px;text-align:right;font-variant-numeric:tabular-nums}
+.row .k{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+.row .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.sub .t{padding-left:22px;position:relative;color:#cfd3dd}
+.row.sub .t:before{content:"";position:absolute;left:6px;top:-12px;width:9px;height:20px;border-left:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong);border-bottom-left-radius:5px}
+.tags{display:flex;gap:6px;align-items:center}
+.lab{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line-strong);border-radius:99px;padding:1px 8px 1px 6px;font-size:11px;color:var(--muted)}
+.lab i{width:6px;height:6px;border-radius:50%}
+.blk{font-size:11px;color:var(--red);border:1px solid #f2777a55;background:#f2777a14;border-radius:99px;padding:1px 7px}
+.att{color:var(--faint);font-size:11px}
+.who{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden}
+.av{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:9px;font-weight:600;color:#0b0d12;flex:none}
+.av.none{border:1px dashed var(--line-strong);background:none}
+.st{width:14px;height:14px;display:block}
+footer{display:flex;align-items:center;gap:14px;padding:8px 20px;border-top:1px solid var(--line);color:var(--faint);font-size:12px}
+footer .sp{flex:1}
+footer .btn{padding:3px 8px;font-size:12px}
+.tag{position:fixed;right:12px;bottom:46px;font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--panel)}
+</style>
+</head>
+<body>
+<aside>
+  <div class="ws"><span class="mark">i</span>issues<span class="user">A</span></div>
+  <div class="search">⌕ <span>Jump to…</span><kbd>P</kbd></div>
+  <div class="section">Projects <button aria-label="Create project">+</button></div>
+  <nav class="nav">
+    <a class="on" href="#"><span class="pi" style="background:#7c8cff">IS</span>Issues<span class="key">ISS</span></a>
+    <div class="views"><a href="#">Frontend polish</a><a href="#">Bugs</a></div>
+    <a href="#"><span class="pi" style="background:#4cc38a">WE</span>Website<span class="key">WEB</span></a>
+    <a href="#"><span class="pi" style="background:#f0b45a">MO</span>Mobile app<span class="key">MOB</span></a>
+    <a href="#"><span class="pi" style="background:#f2777a">IN</span>Infrastructure<span class="key">OPS</span></a>
+  </nav>
+  <div class="side-foot"><kbd>?</kbd> Keyboard shortcuts</div>
+</aside>
+<main>
+  <div class="top">
+    <span class="crumb">Issues <span style="color:var(--faint)">/</span> <b>All issues</b></span>
+    <div class="seg"><a class="on" href="#">Table</a><a href="#">Board</a></div>
+    <span class="sp"></span>
+    <button class="btn">Settings</button>
+    <button class="btn primary">New issue <kbd>N</kbd></button>
+  </div>
+  <div class="bar">
+    <span class="chip set">Status: not archived <span class="x">×</span></span>
+    <span class="chip">+ Filter</span>
+    <span class="chip">⌕ Search</span>
+    <span class="meta">12 issues · 1 complete</span>
+  </div>
+  <div class="list" id="list"></div>
+  <footer>
+    <span>1–12 of 12 issues</span><span class="sp"></span>
+    <span>Rows <select style="background:none;border:0;color:var(--muted)"><option>100</option><option>500</option><option>1000</option></select></span>
+    <button class="btn" disabled>‹</button><span>1 / 1</span><button class="btn" disabled>›</button>
+  </footer>
+</main>
+<div class="tag">Mockup 1 · Refined dark</div>
+<script>
+const TYPES={Bug:['#f2777a','<rect x="8" y="6" width="8" height="13" rx="4"/><path d="m9 3 1 3m5-3-1 3M4 9h4m8 0h4M4 14h4m8 0h4"/>'],Issue:['#8a93a6','<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>'],Task:['#5fa8ff','<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/>'],'Sub-Task':['#5fa8ff','<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/>'],Story:['#4cc38a','<path d="M6 3h12v18l-6-4-6 4z"/>']};
+const icon=t=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${TYPES[t][0]}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><title>${t}</title>${TYPES[t][1]}</svg>`;
+const STATUS={'in progress':['#f0b45a',.5],'in design':['#b48cff',.25],'ready':['#5fa8ff',.12],'backlog':['#8a93a6',0],'idea':['#5d6578',0],'done':['#4cc38a',1]};
+const ring=s=>{const[c,p]=STATUS[s];const dash=p===1?'':`stroke-dasharray="${s==='idea'?'2 2':''}"`;return `<svg class="st" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="${c}" stroke-width="1.6" ${dash}/>${p>0&&p<1?`<path d="M8 8V4A4 4 0 ${p>.5?1:0} 1 ${8+4*Math.sin(p*2*Math.PI)} ${8-4*Math.cos(p*2*Math.PI)}Z" fill="${c}"/>`:''}${p===1?'<circle cx="8" cy="8" r="6" fill="'+c+'"/><path d="m5.5 8 1.8 1.8L10.8 6.3" stroke="#0b0d12" stroke-width="1.6" fill="none"/>':''}</svg>`};
+const LABEL={design:'#b48cff',ui:'#7c8cff',web:'#5fa8ff',keyboard:'#f0b45a',cli:'#4cc38a',board:'#f2777a',mobile:'#f0b45a',ops:'#8a93a6'};
+const AV={adrian:'#7c8cff',bob:'#4cc38a','External designer':'#f0b45a'};
+const rows=[
+ ['ISS-18','Bug','Status picker loses focus after save',1,'in progress','bob',['web','keyboard'],{blocked:1}],
+ ['ISS-23','Task','Keyboard shortcut overlay',2,'in progress','adrian',['keyboard'],{}],
+ ['ISS-21','Story','Update design',0,'in design','adrian',['design','ui'],{sel:1}],
+ ['ISS-27','Sub-Task','Create 5 HTML mockups',0,'in progress','adrian',['design'],{sub:1}],
+ ['ISS-28','Sub-Task','Pick a direction and design tokens',1,'backlog','adrian',[],{sub:1}],
+ ['ISS-29','Sub-Task','Apply new styles to the issue table',2,'backlog','',[],{sub:1}],
+ ['ISS-24','Task','Add CSV export to the CLI',0,'ready','bob',['cli'],{}],
+ ['ISS-19','Issue','Board lanes collapse on narrow screens',1,'ready','External designer',['board','mobile'],{att:2}],
+ ['ISS-22','Task','Upgrade to Postgres 17',0,'backlog','',['ops'],{}],
+ ['ISS-25','Issue','Show resolution date in the issue table',1,'backlog','',[],{}],
+ ['ISS-26','Story','Email notifications for assignees',0,'idea','',[],{}],
+ ['ISS-15','Bug','Pagination resets when sorting',3,'done','bob',['web'],{}],
+];
+const groups=[];for(const r of rows){if(r[7].sub){groups.at(-1)[1].push(r);continue}const g=groups.at(-1);if(g&&g[0]===r[4])g[1].push(r);else groups.push([r[4],[r]])}
+document.getElementById('list').innerHTML=groups.map(([s,rs])=>`<div class="group">${ring(s)} ${s[0].toUpperCase()+s.slice(1)} <span class="n">${rs.filter(r=>!r[7].sub).length}</span></div>`+rs.map(([k,t,title,p,st,who,labels,o])=>`<div class="row${o.sub?' sub':''}${o.sel?' sel':''}"><span class="pr" title="Priority">${p}</span><span class="k">${k}</span>${icon(t)}<span class="t">${title}</span><span class="tags">${o.blocked?'<span class="blk">Blocked</span>':''}${o.att?`<span class="att">📎 ${o.att}</span>`:''}${labels.map(l=>`<span class="lab"><i style="background:${LABEL[l]}"></i>${l}</span>`).join('')}</span><span class="who">${who?`<span class="av" style="background:${AV[who]}">${who[0].toUpperCase()}</span>${who}`:'<span class="av none"></span>Unassigned'}</span><span title="${st}">${ring(st)}</span></div>`).join('')).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISS-21 · Mockup 2 · Paper light</title>
+<style>
+:root{
+  --bg:#ffffff; --side:#f7f7f5; --hover:#f1f1ef; --line:#ececea; --line-strong:#dcdcd8;
+  --text:#1d1d1b; --muted:#73726c; --faint:#a3a29c; --ink:#111;
+  font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:14px; color:var(--text); background:var(--bg); color-scheme:light;
+}
+*{box-sizing:border-box} body{margin:0;height:100vh;display:grid;grid-template-columns:248px 1fr}
+button,input,select{font:inherit;color:inherit}
+aside{background:var(--side);padding:18px 12px;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;padding:0 10px 22px}
+.brand b{width:24px;height:24px;border-radius:7px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px}
+.label{font-size:11px;color:var(--faint);padding:14px 10px 6px;letter-spacing:.04em;display:flex;justify-content:space-between}
+aside a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;color:var(--muted);text-decoration:none}
+aside a:hover{background:var(--hover)}
+aside a.on{background:#fff;color:var(--text);box-shadow:0 1px 2px #0000000f,0 0 0 1px var(--line)}
+aside .dot{width:8px;height:8px;border-radius:3px}
+aside .sub{padding-left:28px;font-size:13px}
+aside .me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;color:var(--muted);font-size:13px}
+aside .me span{width:26px;height:26px;border-radius:50%;background:#e3e1db;display:grid;place-items:center;font-weight:600;color:var(--text);font-size:12px}
+main{overflow:auto;padding:44px 56px 32px}
+.head{display:flex;align-items:flex-end;gap:16px;margin-bottom:28px}
+.head small{display:block;color:var(--faint);font-size:12px;margin-bottom:6px;letter-spacing:.06em}
+h1{margin:0;font:600 34px/1.1 "Iowan Old Style","Palatino Linotype",Georgia,serif;letter-spacing:-.01em}
+.head .sp{flex:1}
+.btn{border:1px solid var(--line-strong);background:#fff;border-radius:9px;padding:8px 14px;cursor:pointer;font-weight:500}
+.btn:hover{background:var(--hover)}
+.btn.ink{background:var(--ink);border-color:var(--ink);color:#fff}
+.tools{display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.tabs{display:flex;gap:20px}
+.tabs a{padding:10px 0;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--text);border-color:var(--ink);font-weight:500}
+.tools .sp{flex:1}
+.tools input{border:0;background:var(--side);border-radius:8px;padding:7px 12px;width:220px;outline:none}
+.tools select{border:0;background:none;color:var(--muted);cursor:pointer}
+.summary{color:var(--faint);font-size:13px;padding:14px 0 6px}
+table{width:100%;border-collapse:collapse}
+th{font-weight:500;color:var(--faint);font-size:12px;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:13px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:#fbfbfa}
+tr.sel td{background:#f6f5f1}
+tr.sel td:first-child{box-shadow:inset 3px 0 var(--ink)}
+.key{color:var(--faint);font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.title{font-weight:500}
+tr.sub .title{font-weight:400;color:#45443f;padding-left:26px;position:relative}
+tr.sub .title:before{content:"↳";position:absolute;left:6px;color:var(--faint)}
+.type{font-size:12px;color:var(--muted);white-space:nowrap}
+.type i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.status{display:inline-flex;vertical-align:middle;line-height:1;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
+.status i{width:8px;height:8px;border-radius:50%}
+.pill{display:inline-block;font-size:12px;color:var(--muted);background:var(--side);border-radius:6px;padding:2px 8px;margin-right:4px}
+.blocked{font-size:11px;font-weight:600;color:#b42318;margin-left:10px;letter-spacing:.03em;text-transform:uppercase}
+.att{color:var(--faint);font-size:12px;margin-left:8px}
+.who{color:var(--muted);white-space:nowrap}
+.who.none{color:var(--faint)}
+.num{color:var(--faint);text-align:right;font-variant-numeric:tabular-nums}
+.foot{display:flex;align-items:center;gap:16px;color:var(--faint);font-size:13px;padding:20px 0}
+.foot .sp{flex:1}
+.foot .btn{padding:5px 12px}
+.tag{position:fixed;right:14px;bottom:14px;font-size:11px;color:var(--muted);background:var(--side);border-radius:6px;padding:4px 8px}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><b>i</b>Issues</div>
+  <div class="label">PROJECTS <span>+</span></div>
+  <a class="on" href="#"><i class="dot" style="background:#3b5bdb"></i>Issues</a>
+  <a class="sub" href="#">Frontend polish</a>
+  <a class="sub" href="#">Bugs</a>
+  <a href="#"><i class="dot" style="background:#2f9e44"></i>Website</a>
+  <a href="#"><i class="dot" style="background:#e8590c"></i>Mobile app</a>
+  <a href="#"><i class="dot" style="background:#c2255c"></i>Infrastructure</a>
+  <div class="me"><span>A</span>adrian</div>
+</aside>
+<main>
+  <div class="head">
+    <div><small>ISS · PROJECT</small><h1>Issues</h1></div>
+    <span class="sp"></span>
+    <button class="btn">Project settings</button>
+    <button class="btn ink">New issue</button>
+  </div>
+  <div class="tools">
+    <div class="tabs"><a class="on" href="#">Table</a><a href="#">Board</a></div>
+    <span class="sp"></span>
+    <input placeholder="Search issues">
+    <select><option>All statuses</option></select>
+  </div>
+  <div class="summary">12 issues, 1 complete</div>
+  <table>
+    <thead><tr><th>Key</th><th>Title</th><th>Type</th><th>Status</th><th class="num">Priority</th><th>Assignee</th><th>Labels</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="foot"><span>Showing 1–12 of 12</span><span class="sp"></span><span>Per page <select style="border:0;background:none;color:inherit"><option>100</option></select></span><button class="btn" disabled>Previous</button><button class="btn" disabled>Next</button></div>
+</main>
+<div class="tag">Mockup 2 · Paper light</div>
+<script>
+const rows=[
+ ['ISS-18','Bug','Status picker loses focus after save',1,'in progress','bob',['web','keyboard'],{blocked:1}],
+ ['ISS-23','Task','Keyboard shortcut overlay',2,'in progress','adrian',['keyboard'],{}],
+ ['ISS-21','Story','Update design',0,'in design','adrian',['design','ui'],{sel:1}],
+ ['ISS-27','Sub-Task','Create 5 HTML mockups',0,'in progress','adrian',['design'],{sub:1}],
+ ['ISS-28','Sub-Task','Pick a direction and design tokens',1,'backlog','adrian',[],{sub:1}],
+ ['ISS-29','Sub-Task','Apply new styles to the issue table',2,'backlog','',[],{sub:1}],
+ ['ISS-24','Task','Add CSV export to the CLI',0,'ready','bob',['cli'],{}],
+ ['ISS-19','Issue','Board lanes collapse on narrow screens',1,'ready','External designer',['board','mobile'],{att:2}],
+ ['ISS-22','Task','Upgrade to Postgres 17',0,'backlog','',['ops'],{}],
+ ['ISS-25','Issue','Show resolution date in the issue table',1,'backlog','',[],{}],
+ ['ISS-26','Story','Email notifications for assignees',0,'idea','',[],{}],
+ ['ISS-15','Bug','Pagination resets when sorting',3,'done','bob',['web'],{}],
+];
+const TYPE={Bug:'#e03131',Issue:'#868e96',Task:'#3b5bdb','Sub-Task':'#748ffc',Story:'#2f9e44'};
+const STATUS={'in progress':'#f08c00','in design':'#9c36b5','ready':'#3b5bdb','backlog':'#adb5bd','idea':'#dee2e6','done':'#2f9e44'};
+document.getElementById('rows').innerHTML=rows.map(([k,t,title,p,s,who,labels,o])=>`<tr class="${o.sub?'sub ':''}${o.sel?'sel':''}"><td class="key">${k}</td><td class="title">${title}${o.blocked?'<span class="blocked">Blocked</span>':''}${o.att?`<span class="att">${o.att} files</span>`:''}</td><td class="type"><i style="background:${TYPE[t]}"></i>${t}</td><td><span class="status"><i style="background:${STATUS[s]}"></i>${s[0].toUpperCase()+s.slice(1)}</span></td><td class="num">${p}</td><td class="who${who?'':' none'}">${who||'—'}</td><td>${labels.map(l=>`<span class="pill">${l}</span>`).join('')}</td></tr>`).join('');
+</script>
+</body>
+</html>

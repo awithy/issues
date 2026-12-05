@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISS-21 · Mockup 3 · Glass</title>
+<style>
+:root{
+  --text:#eef0ff; --muted:#a9aed0; --faint:#7479a0;
+  --glass:#ffffff0d; --glass-strong:#ffffff17; --edge:#ffffff1f; --edge-soft:#ffffff10;
+  --grad:linear-gradient(135deg,#8b5cf6,#ec4899);
+  font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:14px; color:var(--text); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template-columns:250px 1fr;grid-template-rows:minmax(0,1fr);gap:14px;padding:14px;
+  background:radial-gradient(900px 600px at 10% 0%,#3b1d72 0%,transparent 60%),radial-gradient(800px 600px at 100% 100%,#0f4c5c 0%,transparent 60%),radial-gradient(600px 400px at 70% 20%,#5b1a4a 0%,transparent 60%),#0b0a1a}
+button,input,select{font:inherit;color:inherit}
+.panel{background:var(--glass);border:1px solid var(--edge);border-radius:20px;backdrop-filter:blur(24px) saturate(140%);box-shadow:0 20px 60px #00000055,inset 0 1px #ffffff14}
+aside{padding:18px 12px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;padding:0 8px 20px}
+.brand b{width:30px;height:30px;border-radius:10px;background:var(--grad);display:grid;place-items:center;box-shadow:0 6px 20px #ec489966}
+.h{font-size:11px;color:var(--faint);padding:8px 10px;font-weight:600;letter-spacing:.08em;display:flex;justify-content:space-between}
+aside a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;color:var(--muted);text-decoration:none;margin-bottom:2px}
+aside a:hover{background:var(--glass)}
+aside a.on{background:var(--glass-strong);color:var(--text);box-shadow:inset 0 0 0 1px var(--edge)}
+aside .pi{width:24px;height:24px;border-radius:8px;font-size:10px;font-weight:700;display:grid;place-items:center}
+aside .v{padding-left:44px;font-size:13px}
+aside .v.on{background:none;box-shadow:none;color:#f0abfc}
+aside .me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:var(--glass)}
+aside .me b{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#22d3ee,#8b5cf6);display:grid;place-items:center;font-size:12px}
+aside .me small{display:block;color:var(--faint);font-size:11px}
+main{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0}
+.hero{padding:22px 26px;display:flex;align-items:center;gap:18px}
+.hero .icon{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:grid;place-items:center;font-weight:800;font-size:18px;box-shadow:0 10px 30px #6366f166}
+.hero h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em}
+.hero p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.stats{display:flex;gap:10px;margin-left:24px}
+.stat{padding:8px 14px;border-radius:12px;background:var(--glass);border:1px solid var(--edge-soft)}
+.stat b{display:block;font-size:18px}
+.stat span{color:var(--faint);font-size:11px}
+.hero .sp{flex:1}
+.btn{border:1px solid var(--edge);background:var(--glass);border-radius:12px;padding:9px 16px;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--glass-strong)}
+.btn.go{background:var(--grad);border-color:transparent;box-shadow:0 8px 24px #ec489955}
+.tablecard{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.toolbar{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--edge-soft)}
+.seg{display:flex;background:#00000033;border-radius:12px;padding:3px}
+.seg a{padding:6px 14px;border-radius:9px;color:var(--muted);text-decoration:none;font-size:13px;font-weight:600}
+.seg a.on{background:var(--glass-strong);color:var(--text);box-shadow:0 2px 8px #0005}
+.toolbar .sp{flex:1}
+.toolbar input,.toolbar select{background:#00000033;border:1px solid var(--edge-soft);border-radius:12px;padding:8px 14px;outline:none}
+.toolbar input{width:240px}
+.scroll{flex:1;overflow:auto}
+table{width:100%;border-collapse:separate;border-spacing:0 4px;padding:4px 10px}
+th{font-size:11px;color:var(--faint);text-align:left;font-weight:600;padding:8px 12px;letter-spacing:.06em;text-transform:uppercase}
+td{padding:11px 12px;background:#ffffff06}
+td:first-child{border-radius:12px 0 0 12px} td:last-child{border-radius:0 12px 12px 0}
+tr:hover td{background:#ffffff0f}
+tr.sel td{background:#a855f72b}
+tr.sel td:first-child{box-shadow:inset 3px 0 #c084fc}
+.key{color:var(--faint);font-weight:600;font-size:12px;white-space:nowrap}
+.t{font-weight:600}
+tr.sub td{background:transparent}
+tr.sub .t{font-weight:500;color:#d4d7f5;padding-left:22px;position:relative}
+tr.sub .t:before{content:"";position:absolute;left:6px;top:50%;width:8px;height:8px;border-radius:50%;border:2px solid #c084fc88;transform:translateY(-50%)}
+.typ{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:12px}
+.st{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.lab{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;margin-right:4px;background:#ffffff12;color:var(--muted)}
+.blk{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#f43f5e33;color:#fda4af}
+.att{color:var(--faint);font-size:12px;margin-left:8px}
+.who{display:flex;align-items:center;gap:8px;color:var(--muted);white-space:nowrap}
+.who b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:10px;color:#fff}
+.who.none b{background:none;border:1.5px dashed var(--faint)}
+.pr{color:var(--faint);text-align:center;font-variant-numeric:tabular-nums}
+.foot{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--edge-soft);color:var(--faint);font-size:13px}
+.foot .sp{flex:1} .foot .btn{padding:6px 12px}
+.tag{position:fixed;right:24px;top:2px;font-size:11px;color:var(--muted);background:#00000055;border-radius:8px;padding:4px 10px}
+</style>
+</head>
+<body>
+<aside class="panel">
+  <div class="brand"><b>i</b>issues</div>
+  <div class="h">PROJECTS <span>＋</span></div>
+  <a class="on" href="#"><span class="pi" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">IS</span>Issues</a>
+  <a class="v" href="#">Frontend polish</a>
+  <a class="v" href="#">Bugs</a>
+  <a href="#"><span class="pi" style="background:linear-gradient(135deg,#10b981,#06b6d4)">WE</span>Website</a>
+  <a href="#"><span class="pi" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">MO</span>Mobile app</a>
+  <a href="#"><span class="pi" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)">IN</span>Infrastructure</a>
+  <div class="me"><b>A</b><div>adrian<small>Log out</small></div></div>
+</aside>
+<main>
+  <section class="panel hero">
+    <span class="icon">IS</span>
+    <div><h1>Issues</h1><p>ISS · 7 statuses · 2 saved views</p></div>
+    <div class="stats"><div class="stat"><b>12</b><span>issues</span></div><div class="stat"><b>3</b><span>in progress</span></div><div class="stat"><b>1</b><span>complete</span></div></div>
+    <span class="sp"></span>
+    <button class="btn">Settings</button>
+    <button class="btn go">＋ Create issue</button>
+  </section>
+  <section class="panel tablecard">
+    <div class="toolbar">
+      <div class="seg"><a class="on" href="#">Table</a><a href="#">Board</a></div>
+      <span class="sp"></span>
+      <input placeholder="Search issues…">
+      <select><option>All statuses</option></select>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Key</th><th></th><th>Title</th><th>Status</th><th>Prio</th><th>Assignee</th><th>Labels</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="foot"><span>1–12 of 12</span><span class="sp"></span><span>Per page 100</span><button class="btn" disabled>‹ Prev</button><button class="btn" disabled>Next ›</button></div>
+  </section>
+</main>
+<div class="tag">Mockup 3 · Glass</div>
+<script>
+const rows=[
+ ['ISS-18','Bug','Status picker loses focus after save',1,'in progress','bob',['web','keyboard'],{blocked:1}],
+ ['ISS-23','Task','Keyboard shortcut overlay',2,'in progress','adrian',['keyboard'],{}],
+ ['ISS-21','Story','Update design',0,'in design','adrian',['design','ui'],{sel:1}],
+ ['ISS-27','Sub-Task','Create 5 HTML mockups',0,'in progress','adrian',['design'],{sub:1}],
+ ['ISS-28','Sub-Task','Pick a direction and design tokens',1,'backlog','adrian',[],{sub:1}],
+ ['ISS-29','Sub-Task','Apply new styles to the issue table',2,'backlog','',[],{sub:1}],
+ ['ISS-24','Task','Add CSV export to the CLI',0,'ready','bob',['cli'],{}],
+ ['ISS-19','Issue','Board lanes collapse on narrow screens',1,'ready','External designer',['board','mobile'],{att:2}],
+ ['ISS-22','Task','Upgrade to Postgres 17',0,'backlog','',['ops'],{}],
+ ['ISS-25','Issue','Show resolution date in the issue table',1,'backlog','',[],{}],
+ ['ISS-26','Story','Email notifications for assignees',0,'idea','',[],{}],
+ ['ISS-15','Bug','Pagination resets when sorting',3,'done','bob',['web'],{}],
+];
+const TYPE={Bug:['🐞','#f43f5e33'],Issue:['!','#94a3b833'],Task:['✓','#6366f133'],'Sub-Task':['◧','#8b5cf633'],Story:['★','#10b98133']};
+const STATUS={'in progress':['#fbbf24','#f59e0b26'],'in design':['#e879f9','#d946ef26'],'ready':['#67e8f9','#06b6d426'],'backlog':['#cbd5e1','#94a3b81f'],'idea':['#94a3b8','#64748b1a'],'done':['#6ee7b7','#10b98126']};
+const AV={adrian:'linear-gradient(135deg,#22d3ee,#8b5cf6)',bob:'linear-gradient(135deg,#10b981,#84cc16)','External designer':'linear-gradient(135deg,#f59e0b,#ef4444)'};
+document.getElementById('rows').innerHTML=rows.map(([k,t,title,p,s,who,labels,o])=>`<tr class="${o.sub?'sub ':''}${o.sel?'sel':''}"><td class="key">${k}</td><td><span class="typ" title="${t}" style="background:${TYPE[t][1]}">${TYPE[t][0]}</span></td><td class="t">${title}${o.blocked?'<span class="blk">Blocked</span>':''}${o.att?`<span class="att">📎 ${o.att}</span>`:''}</td><td><span class="st" style="color:${STATUS[s][0]};background:${STATUS[s][1]}">● ${s}</span></td><td class="pr">${p}</td><td><span class="who${who?'':' none'}"><b style="background:${AV[who]||'none'}">${who?who[0].toUpperCase():''}</b>${who||'Unassigned'}</span></td><td>${labels.map(l=>`<span class="lab">#${l}</span>`).join('')}</td></tr>`).join('');
+</script>
+</body>
+</html>

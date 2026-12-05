@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISS-21 · Mockup 5 · Soft split view</title>
+<style>
+:root{
+  --bg:#f4f1ec; --card:#fffdf9; --hover:#faf6ef; --line:#ebe5da; --text:#2b2722; --muted:#7d7469; --faint:#b0a798;
+  --accent:#e8603c; --accent-soft:#fde7df;
+  font-family:"Nunito","Avenir Next",ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:14px; color:var(--text); background:var(--bg); color-scheme:light;
+}
+*{box-sizing:border-box} body{margin:0;height:100vh;display:grid;grid-template-columns:76px 220px 1fr 400px}
+button,input,select,textarea{font:inherit;color:inherit}
+.rail{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 0;background:#2b2722}
+.rail b{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;cursor:pointer;transition:border-radius .2s}
+.rail b.logo{background:var(--accent);margin-bottom:10px}
+.rail b.on{border-radius:12px;box-shadow:0 0 0 3px #2b2722,0 0 0 5px #fff}
+.rail .add{background:#ffffff14;color:#ffffffaa;font-size:20px;font-weight:400}
+.rail .me{margin-top:auto;border-radius:50%;background:#7c6f5f}
+.nav{padding:22px 14px;border-right:1px solid var(--line)}
+.nav h2{margin:0 8px 2px;font-size:18px}
+.nav small{display:block;margin:0 8px 20px;color:var(--faint)}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;color:var(--muted);text-decoration:none;font-weight:600}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:var(--card);color:var(--text);box-shadow:0 2px 6px #6b5a4014}
+.nav a span{margin-left:auto;font-size:12px;color:var(--faint);font-weight:600}
+.nav .h{margin:20px 10px 6px;font-size:12px;color:var(--faint);font-weight:700;display:flex;justify-content:space-between}
+.list{display:flex;flex-direction:column;min-width:0;padding:22px 22px 0}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.top input{flex:1;max-width:340px;border:0;background:var(--card);border-radius:14px;padding:10px 16px;box-shadow:0 1px 3px #6b5a4014;outline:none}
+.seg{display:flex;background:#e9e3d8;border-radius:14px;padding:4px}
+.seg a{padding:6px 14px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:700;font-size:13px}
+.seg a.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #6b5a4022}
+.top .sp{flex:1}
+.btn{border:0;background:var(--card);border-radius:14px;padding:10px 16px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px #6b5a4014}
+.btn.go{background:var(--accent);color:#fff;box-shadow:0 6px 16px #e8603c44}
+.chips{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.chips a{padding:6px 12px;border-radius:99px;background:#e9e3d8;color:var(--muted);text-decoration:none;font-size:13px;font-weight:700}
+.chips a.on{background:var(--text);color:#fff}
+.chips a span{opacity:.6;margin-left:4px}
+.cards{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 20px}
+.card{display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:0 1px 3px #6b5a4012;cursor:pointer;border:2px solid transparent}
+.card:hover{box-shadow:0 6px 16px #6b5a401c}
+.card.sel{border-color:var(--accent)}
+.card.sub{margin-left:34px;padding:9px 12px;border-radius:13px;grid-template-columns:26px 1fr auto}
+.ty{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;font-size:15px}
+.card.sub .ty{width:26px;height:26px;border-radius:9px;font-size:12px}
+.mid small{display:block;color:var(--faint);font-size:12px;font-weight:700;margin-bottom:1px}
+.mid b{font-weight:700}
+.card.sub .mid b{font-weight:600}
+.right{display:flex;align-items:center;gap:8px}
+.st{padding:4px 10px;border-radius:99px;font-size:12px;font-weight:800;white-space:nowrap}
+.lab{padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#f1ebe1;color:var(--muted)}
+.blk{padding:3px 9px;border-radius:99px;font-size:12px;font-weight:800;background:#fde2e2;color:#c0392b}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
+.av.none{background:none;border:2px dashed var(--faint)}
+.detail{background:var(--card);border-left:1px solid var(--line);padding:22px 24px;overflow:auto}
+.detail .row{display:flex;align-items:center;gap:8px;color:var(--faint);font-weight:700;font-size:13px;margin-bottom:10px}
+.detail .row .sp{flex:1}
+.detail .x{border:0;background:#f1ebe1;border-radius:10px;width:30px;height:30px;cursor:pointer}
+.detail h1{font-size:24px;margin:0 0 16px;letter-spacing:-.01em}
+.props{display:grid;grid-template-columns:96px 1fr;gap:10px 12px;align-items:center;padding:14px;background:var(--bg);border-radius:16px;margin-bottom:20px;font-size:13px}
+.props dt{color:var(--muted);font-weight:700} .props dd{margin:0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.detail h3{font-size:13px;color:var(--muted);margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.detail p{line-height:1.6;margin:0 0 20px}
+.subs{display:flex;flex-direction:column;gap:6px;margin-bottom:22px}
+.subs div{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;background:var(--bg);font-size:13px}
+.subs div small{color:var(--faint);font-weight:700}
+.subs .st{margin-left:auto}
+.comment{display:flex;gap:10px;margin-bottom:14px}
+.comment .bubble{background:var(--bg);border-radius:4px 16px 16px 16px;padding:10px 14px;font-size:13px;line-height:1.5}
+.comment .bubble small{display:block;color:var(--faint);font-weight:700;margin-bottom:2px}
+.reply{width:100%;border:2px solid var(--line);border-radius:14px;padding:10px 14px;resize:none;background:var(--card);outline:none}
+.tag{position:fixed;left:90px;bottom:12px;font-size:11px;font-weight:700;color:var(--muted);background:#e9e3d8;border-radius:8px;padding:4px 10px}
+</style>
+</head>
+<body>
+<nav class="rail">
+  <b class="logo">i</b>
+  <b class="on" style="background:#e8603c" title="Issues">IS</b>
+  <b style="background:#3a9d7a" title="Website">WE</b>
+  <b style="background:#5b7fd6" title="Mobile app">MO</b>
+  <b style="background:#b467c7" title="Infrastructure">IN</b>
+  <b class="add" title="Create project">+</b>
+  <b class="me" title="adrian">A</b>
+</nav>
+<div class="nav">
+  <h2>Issues</h2><small>ISS · 12 issues</small>
+  <a class="on" href="#">All issues<span>12</span></a>
+  <a href="#">Board</a>
+  <div class="h">VIEWS <span>+</span></div>
+  <a href="#">✨ Frontend polish<span>4</span></a>
+  <a href="#">🐞 Bugs<span>2</span></a>
+  <div class="h">PROJECT</div>
+  <a href="#">⚙ Settings</a>
+</div>
+<section class="list">
+  <div class="top">
+    <input placeholder="🔍  Search issues…">
+    <div class="seg"><a class="on" href="#">Table</a><a href="#">Board</a></div>
+    <span class="sp"></span>
+    <button class="btn go">+ New issue</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="cards" id="cards"></div>
+</section>
+<aside class="detail">
+  <div class="row">ISS-21 · Story<span class="sp"></span><button class="x" title="Open full page">⤢</button><button class="x" title="Close">✕</button></div>
+  <h1>Update design</h1>
+  <dl class="props">
+    <dt>Status</dt><dd><span class="st" style="background:#efe4fb;color:#7d3fc0">In design</span></dd>
+    <dt>Assignee</dt><dd><span class="av" style="background:#e8603c;width:22px;height:22px;font-size:10px">A</span> adrian</dd>
+    <dt>Priority</dt><dd>0</dd>
+    <dt>Labels</dt><dd><span class="lab">design</span><span class="lab">ui</span></dd>
+    <dt>Blocked</dt><dd>No</dd>
+  </dl>
+  <h3>Description</h3>
+  <p>Update the styling of the app to make it feel more modern.</p>
+  <h3>Sub-tasks · 1/3 started</h3>
+  <div class="subs">
+    <div><small>ISS-27</small>Create 5 HTML mockups<span class="st" style="background:#fdebd3;color:#b86a00">In progress</span></div>
+    <div><small>ISS-28</small>Pick a direction and tokens<span class="st" style="background:#ece7df;color:#7d7469">Backlog</span></div>
+    <div><small>ISS-29</small>Apply new styles to table<span class="st" style="background:#ece7df;color:#7d7469">Backlog</span></div>
+  </div>
+  <h3>Comments</h3>
+  <div class="comment"><span class="av" style="background:#3a9d7a">B</span><div class="bubble"><small>bob · 2h ago</small>Can we keep the keyboard flow exactly as it is?</div></div>
+  <textarea class="reply" rows="2" placeholder="Write a comment… (Markdown, paste images)"></textarea>
+</aside>
+<div class="tag">Mockup 5 · Soft split view</div>
+<script>
+const rows=[
+ ['ISS-18','Bug','Status picker loses focus after save',1,'in progress','bob',['web','keyboard'],{blocked:1}],
+ ['ISS-23','Task','Keyboard shortcut overlay',2,'in progress','adrian',['keyboard'],{}],
+ ['ISS-21','Story','Update design',0,'in design','adrian',['design','ui'],{sel:1}],
+ ['ISS-27','Sub-Task','Create 5 HTML mockups',0,'in progress','adrian',['design'],{sub:1}],
+ ['ISS-28','Sub-Task','Pick a direction and design tokens',1,'backlog','adrian',[],{sub:1}],
+ ['ISS-29','Sub-Task','Apply new styles to the issue table',2,'backlog','',[],{sub:1}],
+ ['ISS-24','Task','Add CSV export to the CLI',0,'ready','bob',['cli'],{}],
+ ['ISS-19','Issue','Board lanes collapse on narrow screens',1,'ready','External designer',['board','mobile'],{att:2}],
+ ['ISS-22','Task','Upgrade to Postgres 17',0,'backlog','',['ops'],{}],
+ ['ISS-25','Issue','Show resolution date in the issue table',1,'backlog','',[],{}],
+ ['ISS-26','Story','Email notifications for assignees',0,'idea','',[],{}],
+ ['ISS-15','Bug','Pagination resets when sorting',3,'done','bob',['web'],{}],
+];
+const TYPE={Bug:['🐞','#fde2e2'],Issue:['💬','#ece7df'],Task:['✅','#e1ecfb'],'Sub-Task':['↳','#ece7df'],Story:['📗','#dff3e8']};
+const STATUS={'in progress':['#fdebd3','#b86a00'],'in design':['#efe4fb','#7d3fc0'],'ready':['#e1ecfb','#2f5fb3'],'backlog':['#ece7df','#7d7469'],'idea':['#f4f1ec','#b0a798'],'done':['#dff3e8','#2e7d55']};
+const AV={adrian:'#e8603c',bob:'#3a9d7a','External designer':'#5b7fd6'};
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const counts={};rows.forEach(r=>counts[r[4]]=(counts[r[4]]||0)+1);
+document.getElementById('chips').innerHTML='<a class="on" href="#">All<span>12</span></a>'+Object.entries(counts).map(([s,n])=>`<a href="#">${cap(s)}<span>${n}</span></a>`).join('');
+document.getElementById('cards').innerHTML=rows.map(([k,t,title,p,s,who,labels,o])=>`<div class="card${o.sub?' sub':''}${o.sel?' sel':''}"><span class="ty" title="${t}" style="background:${TYPE[t][1]}">${TYPE[t][0]}</span><div class="mid"><small>${k} · P${p}${o.att?` · 📎 ${o.att}`:''}</small><b>${title}</b></div><div class="right">${o.blocked?'<span class="blk">Blocked</span>':''}${labels.map(l=>`<span class="lab">${l}</span>`).join('')}<span class="st" style="background:${STATUS[s][0]};color:${STATUS[s][1]}">${cap(s)}</span>${who?`<span class="av" title="${who}" style="background:${AV[who]}">${who[0].toUpperCase()}</span>`:'<span class="av none" title="Unassigned"></span>'}</div></div>`).join('');
+</script>
+</body>
+</html>
