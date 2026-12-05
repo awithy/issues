@@ -45,7 +45,7 @@ export function ShortcutHelp() {
 
   return <>
     <button type="button" className="shortcut-help-trigger" aria-label="Keyboard shortcuts" aria-haspopup="dialog" aria-keyshortcuts="?" onClick={() => setOpen(true)}>
-      <kbd>?</kbd> shortcuts
+      <kbd>?</kbd> Keyboard shortcuts
     </button>
     {open && <Modal title="Keyboard shortcuts" className="shortcut-help" onClose={() => setOpen(false)} dismissOnBackdrop>
       <div className="shortcut-help-sections">

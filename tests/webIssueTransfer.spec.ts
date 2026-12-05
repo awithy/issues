@@ -32,6 +32,6 @@ test('move an issue to another project from its detail page', async ({ page, web
   await expect(page.getByRole('link', { name: 'TARGET-1', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Status of TARGET-1' }).locator('option:checked')).toHaveText('in progress');
   await page.getByRole('link', { name: 'Source project ORIGIN', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Source project' })).toBeVisible();
+  await expect(page.locator('.breadcrumb').getByRole('link', { name: 'Source project', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'A fresh start' })).toBeVisible();
 });

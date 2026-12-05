@@ -32,9 +32,9 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByRole('textbox', { name: 'Project title', exact: true }).fill('Website');
   await page.getByRole('textbox', { name: 'Project key' }).fill('WEB');
   await page.getByRole('dialog').getByRole('button', { name: 'Create project', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Website', exact: true })).toBeVisible();
+  await expect(page.locator('.breadcrumb').getByRole('link', { name: 'Website', exact: true })).toBeVisible();
   const listUrl = page.url();
-  await page.getByRole('button', { name: '+ Create issue' }).click();
+  await page.getByRole('button', { name: 'New issue', exact: true }).click();
   const quick = page.getByRole('dialog', { name: 'Create issue' });
   const description = '# Goal\nA **simple** landing page.';
   await quick.getByRole('textbox', { name: 'Title', exact: true }).fill('Build a landing page');
@@ -97,7 +97,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByRole('button', { name: 'Back to issues' }).click();
   await expect(page.getByRole('link', { name: 'Build a landing page', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'WEB-1', exact: true })).toHaveCSS('font-size', '13px');
-  await expect(page.locator('.table-wrap')).toHaveCSS('background-color', 'rgb(16, 19, 25)');
+  await expect(page.locator('.sidebar')).toHaveCSS('background-color', 'rgb(16, 19, 25)');
   await page.getByLabel('Status of WEB-1').selectOption({ label: 'in progress' });
   await expect(page.getByLabel('Status of WEB-1')).toBeEnabled();
   await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('background-color', 'rgb(145, 184, 155)');
@@ -111,7 +111,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByRole('textbox', { name: 'Search issues' }).fill('does not exist');
   await expect(page.getByRole('heading', { name: 'No matching issues' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Search issues' }).fill('');
-  await page.getByRole('button', { name: '+ Create issue' }).click();
+  await page.getByRole('button', { name: 'New issue', exact: true }).click();
   await quick.getByRole('textbox', { name: 'Title', exact: true }).fill('Landing page sub-task');
   await quick.getByLabel('Issue type').selectOption('Sub-Task');
   await expect(quick.getByRole('button', { name: 'Create issue', exact: true })).toBeDisabled();
@@ -136,7 +136,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByRole('button', { name: '+ Add status' }).click();
   await page.getByRole('textbox', { name: 'Status 8 name', exact: true }).fill('blocked');
   await page.getByRole('button', { name: 'Save settings', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Web platform', exact: true })).toBeVisible();
+  await expect(page.locator('.breadcrumb').getByRole('link', { name: 'Web platform', exact: true })).toBeVisible();
   await expect(page.getByLabel('Filter by status').locator('option')).toContainText(['All statuses', 'idea', 'backlog', 'in design', 'ready', 'in progress', 'done', 'archived', 'blocked']);
   await page.getByRole('link', { name: 'Build a landing page', exact: true }).click();
   await page.getByRole('button', { name: 'Delete issue', exact: true }).click();
@@ -762,7 +762,7 @@ test('Sparks-style shortcut help works on lists and issue details without interr
   await expect(search).toHaveValue('?');
   await expect(help).toBeHidden();
   await search.clear();
-  const create = page.getByRole('button', { name: '+ Create issue' });
+  const create = page.getByRole('button', { name: 'New issue', exact: true });
   await create.focus();
   await page.keyboard.press('Shift+Slash');
   await expect(help.getByText('Open status picker')).toBeVisible();
@@ -802,7 +802,7 @@ test('quick create supports a keyboard-only workflow and keeps the current list 
   const viewUrl = url + '/#/projects/' + project.projectId + '/views/' + view.viewId;
   await page.goto(viewUrl);
   const search = page.getByRole('textbox', { name: 'Search issues' });
-  const create = page.getByRole('button', { name: '+ Create issue' });
+  const create = page.getByRole('button', { name: 'New issue', exact: true });
   const quick = page.getByRole('dialog', { name: 'Create issue' });
   const title = quick.getByRole('textbox', { name: 'Title', exact: true });
   await search.press('n');
@@ -933,7 +933,7 @@ test('J/K select displayed issue rows and Enter opens details without intercepti
   await page.getByLabel('Status of ' + other.issueKey).focus();
   await page.keyboard.press('j');
   await expect(selected).toHaveCount(0);
-  await page.getByRole('heading', { name: 'Issues', exact: false }).click();
+  await page.getByRole('heading', { level: 1 }).click();
   await page.keyboard.press('k');
   await expect(selected.locator('.issue-key')).toHaveText(child.issueKey);
 
@@ -964,7 +964,7 @@ test('S opens a status picker with J/K and arrow navigation, Enter to save, and 
     await page.goto(tableUrl);
     await expect(row).toBeVisible();
     await expect(table).toHaveAttribute('aria-busy', 'false');
-    await page.getByRole('heading', { name: 'Issues', exact: false }).click();
+    await page.getByRole('heading', { level: 1 }).click();
     await page.keyboard.press('s'); // No selection: do nothing.
     await expect(dialog).toHaveCount(0);
     await page.keyboard.press('j');

@@ -35,7 +35,7 @@ test('the full sidebar reorders after a change, not after navigation', async ({ 
 
   await status.selectOption({ label: 'backlog' });
   await expect(titles).toHaveText(['Alpha', 'Alpine', 'Bravo']);
-  await expect(page.getByRole('heading', { name: 'Alpha', exact: true })).toBeVisible();
+  await expect(page.locator('.breadcrumb').getByRole('link', { name: 'Alpha', exact: true })).toBeVisible();
   await page.reload();
   await expect(titles).toHaveText(['Alpha', 'Alpine', 'Bravo']);
   await expect(alphaIcon).toHaveCSS('background-color', alphaColor);

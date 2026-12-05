@@ -45,7 +45,7 @@ test('switch projects by sidebar or keyboard and expand only the active project'
   await expect(sourceView).toHaveCount(0);
   await page.goBack();
   await expect(sourceView).toBeVisible();
-  const triggerFocus = page.getByRole('button', { name: '+ Create issue' });
+  const triggerFocus = page.getByRole('button', { name: 'New issue', exact: true });
   const picker = page.getByRole('dialog', { name: 'Switch projects' });
   const search = picker.getByRole('combobox', { name: 'Search projects' });
   const listSearch = page.getByRole('textbox', { name: 'Search issues' });
@@ -119,7 +119,7 @@ test('saved views: sidebar, persisted filters, shared table and editing/deletion
   await expect(page).toHaveURL(/\/views\/\d+$/);
   const viewUrl = page.url();
   await expect(page.getByRole('heading', { name: 'Urgent work', exact: true })).toBeVisible();
-  await expect(page.getByText('A saved view of View project.', { exact: true })).toBeVisible();
+  await expect(page.locator('.breadcrumb').getByRole('link', { name: 'View project', exact: true })).toBeVisible();
   await expect(page.locator('.project-nav-group').filter({ hasText: 'View project' }).getByRole('link', { name: 'Urgent work', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(rows).toHaveCount(2);
   await expect(rows).toContainText(['Matching bug', 'Matching task']);
@@ -157,7 +157,7 @@ test('saved views: sidebar, persisted filters, shared table and editing/deletion
   await expect(rows).toHaveCount(3);
   await page.getByRole('button', { name: 'Edit view', exact: true }).click();
   await dialog.getByRole('button', { name: 'Permanently delete view', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'View project', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All issues', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'All bugs', exact: true })).toHaveCount(0);
   await expect(rows).toHaveCount(5);
   await page.goto(viewUrl);

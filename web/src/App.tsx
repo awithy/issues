@@ -9,7 +9,7 @@ import { AddSubTasks } from './AddSubTasks';
 import { IssueTypeIcon } from './IssueTypeIcon';
 import { ProjectSettings } from './ProjectSettings';
 import { ViewSettings } from './ViewSettings';
-import { ShortcutHelp } from './ShortcutHelp';
+import { AppSidebar } from './AppSidebar';
 import { ProjectPicker } from './ProjectPicker';
 import { projectsWithIcons } from './projectIcons';
 import { groupIssueRows } from './issueRows';
@@ -157,39 +157,30 @@ export function App() {
   }, [statusPickerIssue, loading, statusPickerNextIssueId, tableRef, setSelectedIssueId]);
   if (checking) return <div className="loading-screen">Loading Issues…</div>;
   if (!username) return <Login api={api} initialError={error} onLogin={user => { setError(''); setUsername(user); }} />;
+  const listProject = project && !route.issue && !viewMissing ? project : undefined;
   return <div className="app-shell">
-    <header className="app-header"><a className="brand" href="#"><span className="brand-mark">i</span>issues</a>
-      <div className="user-menu"><span className="avatar">{username.slice(0, 1).toUpperCase()}</span><span>{username}</span><button className="ghost" onClick={async () => {
+    <AppSidebar username={username} projectLinks={projectLinks} projectsLoading={projectsLoading} route={route}
+      projectHref={(projectId, viewId) => '#' + projectPath(projectId, viewId)} shortcutsKey={tableKey}
+      onJumpTo={() => setProjectPicker(true)} onCreateProject={() => setCreateProject(true)}
+      onNewView={projectId => setViewEditor({ projectId })}
+      onLogout={async () => {
         try { await api.logout(); setUsername(undefined); setProjects([]); setIssues([]); setError(''); } catch (error) { setError(message(error)); }
-      }}>Log out</button></div>
-    </header>
-    <div className="workspace"><aside className="sidebar"><div className="sidebar-heading"><span>PROJECTS</span><button className="ghost" aria-label="Create project" onClick={() => setCreateProject(true)}>+</button></div>
-      <nav aria-label="Projects">{projectLinks.map(({ project: p, initials, color }) => {
-        const expanded = route.projectId === p.projectId;
-        const actionsId = 'project-actions-' + p.projectId;
-        return <div className="project-nav-group" key={p.projectId}>
-          <div className={'project-row' + (expanded && !route.viewId ? ' selected' : '')}>
-            <a className="project-link" href={'#' + projectPath(p.projectId)}
-              aria-expanded={expanded} aria-current={expanded && !route.viewId && !route.issue ? 'page' : undefined}>
-              <span className="project-icon" aria-hidden="true" style={{ backgroundColor: color }}>{initials}</span>
-              <strong>{p.title}</strong><small>{p.key}</small>
-            </a>
-            <button type="button" className="ghost project-actions-trigger" aria-label={'Actions for ' + p.title + ' (' + p.key + ')'} popoverTarget={actionsId}>⋯</button>
-            <div id={actionsId} className="project-actions" popover="auto">
-              <button type="button" className="ghost" onClick={event => {
-                event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
-                setViewEditor({ projectId: p.projectId });
-              }}>New view</button>
-            </div>
-          </div>
-          {expanded && p.views.length > 0 && <div className="project-views">{p.views.map(v => <a key={v.viewId} className={'view-link ' + (route.viewId === v.viewId ? 'selected' : '')} aria-current={route.viewId === v.viewId ? 'page' : undefined} href={'#' + projectPath(p.projectId, v.viewId)}>{v.title}</a>)}</div>}
-        </div>;
-      })}</nav>
-      {!projects.length && <p className="muted small">{projectsLoading ? 'Loading projects…' : 'Your projects will appear here.'}</p>}
-    </aside>
-    <main className="main-content"><ErrorNotice error={error} />
+      }} />
+    <main className="main-content">
+      {listProject && <>
+        <div className="top-bar">
+          <div className="breadcrumb"><a href={'#' + projectPath(listProject.projectId)}>{listProject.title}</a><span className="breadcrumb-separator" aria-hidden="true">/</span><h1>{view?.title ?? 'All issues'}</h1></div>
+          <nav className="layout-toggle" aria-label="Layout">
+            <a href={'#' + projectPath(listProject.projectId, route.viewId)} aria-current={!route.board ? 'page' : undefined}>Table</a>
+            <a href={'#' + projectPath(listProject.projectId, route.viewId, undefined, true)} aria-current={route.board ? 'page' : undefined}>Board</a>
+          </nav>
+          <div className="heading-actions">{view && <><button className="secondary" onClick={() => setViewEditor({ projectId: listProject.projectId, view })}>Edit view</button><button className="secondary" onClick={() => setViewEditor({ projectId: listProject.projectId, initialView: { title: ('Copy of ' + view.title).slice(0, 300), filters: view.filters } })}>Duplicate view</button></>}<button className="secondary" aria-label="Project settings" onClick={() => setSettings(true)}>Settings</button><button className="primary" aria-keyshortcuts="N" title="New issue (N)" onClick={() => setQuickCreate(true)}>New issue <kbd aria-hidden="true">N</kbd></button></div>
+        </div>
+        {view && <p className="view-summary">Labels (all): {view.filters.labels.join(', ') || 'Any'} · Statuses (any): {view.filters.statusIds.map(id => listProject.issueStatuses.find(s => s.statusId === id)?.title ?? id).join(', ') || 'Any'} · Types (any): {view.filters.issueTypes.join(', ') || 'Any'}</p>}
+      </>}
+      <ErrorNotice error={error} />
       <div role="status">{saveNotice && <span className="save-toast">{saveNotice.text}</span>}</div>
-      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} username={username} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
+      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <div className="page-content"><IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} username={username} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
         draft={route.issue === 'new' ? newIssueDraft?.values : undefined}
         onBack={() => navigate(project.projectId, undefined, route.viewId, route.board)}
         onSaved={issue => {
@@ -205,20 +196,13 @@ export function App() {
           setSaveNotice({ text: 'Moved ' + route.issue + ' to ' + issue.issueKey });
           location.replace('#' + projectPath(issue.projectId, undefined, issue.issueKey));
         }}
-        onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId, route.board); }} />
+        onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId, route.board); }} /></div>
         : <>
-          <div className="page-heading"><div><div className="eyebrow">{project.key} / {view ? 'VIEW' : 'PROJECT'}</div><h1>{view?.title ?? project.title}</h1>{view && <p className="muted">A saved view of {project.title}.</p>}</div>
-            <div className="heading-actions">{view && <><button className="secondary" onClick={() => setViewEditor({ projectId: project.projectId, view })}>Edit view</button><button className="secondary" onClick={() => setViewEditor({ projectId: project.projectId, initialView: { title: ('Copy of ' + view.title).slice(0, 300), filters: view.filters } })}>Duplicate view</button></>}<button className="secondary" onClick={() => setSettings(true)}>Project settings</button><button className="primary" aria-keyshortcuts="N" title="Create issue (N)" onClick={() => setQuickCreate(true)}>+ Create issue</button></div>
-          </div>
-          {view && <p className="view-summary muted small">Labels (all): {view.filters.labels.join(', ') || 'Any'} · Statuses (any): {view.filters.statusIds.map(id => project.issueStatuses.find(s => s.statusId === id)?.title ?? id).join(', ') || 'Any'} · Types (any): {view.filters.issueTypes.join(', ') || 'Any'}</p>}
-          <div className="table-toolbar"><div className="toolbar-left"><h2>Issues <span className="count">{total}</span></h2><span className="divider" /><span className="muted small">{complete} complete</span>
-            <nav className="layout-toggle" aria-label="Layout">
-              <a href={'#' + projectPath(project.projectId, route.viewId)} aria-current={!route.board ? 'page' : undefined}>Table</a>
-              <a href={'#' + projectPath(project.projectId, route.viewId, undefined, true)} aria-current={route.board ? 'page' : undefined}>Board</a>
-            </nav></div>
+          <div className="table-toolbar">
             <div className="filters"><input aria-label="Search issues" placeholder="Search issues…" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
               {!route.board && <select aria-label="Filter by status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">All statuses</option>{project.issueStatuses.map(s => <option key={s.statusId} value={s.statusId}>{s.title}</option>)}</select>}
             </div>
+            <div className="toolbar-left muted small">{total} issues · {complete} complete</div>
           </div>
           {labelFilters.length > 0 && <div className="label-filters" role="group" aria-label="Active label filters"><span className="muted small">Labels (all):</span>{labelFilters.map(label => <button className="label" key={label} aria-label={'Remove label filter ' + label} onClick={() => { setLabelFilters(previous => previous.filter(value => value !== label)); setPage(1); }}>{label}<span aria-hidden="true">×</span></button>)}</div>}
           {route.board ? <>
@@ -268,9 +252,8 @@ export function App() {
           <p className="table-hint">Click a row to select it, or an issue key/title to edit details. Click a label to filter. Click Key, Type, Status, or Assignee to sort. Status sorting uses priority within each status (lower first). Sub-Tasks stay visible regardless of status when their parent matches the filters, and are grouped beneath parents on this page. Other filters still apply.</p>
           </>}
         </> : <div className="welcome"><span className="empty-icon">▦</span><h1>{projectsLoading ? 'Loading projects…' : route.projectId ? 'Project not found' : 'Make room for the work.'}</h1><p className="muted">Start with a project. Add issues. Keep moving.</p><button className="primary" onClick={() => setCreateProject(true)}>+ Create project</button></div>}
-    </main></div>
-    {tableKey && <ShortcutHelp key={tableKey} />}
-    {projectPicker && tableKey && !route.issue && <ProjectPicker projects={projects} onClose={() => setProjectPicker(false)}
+    </main>
+    {projectPicker && <ProjectPicker projects={projects} onClose={() => setProjectPicker(false)}
       onSelect={projectId => { setProjectPicker(false); navigate(projectId); }} />}
     {quickCreate && project && !route.issue && !viewMissing && <QuickCreateIssue api={api} projectId={project.projectId}
       onClose={() => setQuickCreate(false)}

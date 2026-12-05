@@ -2,23 +2,24 @@
   display: none;
 }
 
-@media (min-width: 1001px) and (pointer: fine) {
+/* The trigger lives in the sidebar footer; touch and narrow layouts use the ? key only. */
+@media (min-width: 721px) and (pointer: fine) {
   .shortcut-help-trigger {
-    position: fixed;
-    right: 20px;
-    bottom: 18px;
-    z-index: 4;
-    display: inline-flex;
-    gap: 8px;
-    padding: 4px 6px;
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 6px;
+    padding: 6px 8px;
     border-color: transparent;
-    background: var(--background);
-    color: var(--muted);
+    background: transparent;
+    color: var(--faint);
     font-size: 11px;
+    font-weight: 400;
   }
 
-  .app-shell .save-toast {
-    bottom: 54px;
+  .shortcut-help-trigger:hover {
+    background: var(--surface-hover);
+    color: var(--muted);
   }
 }
 
