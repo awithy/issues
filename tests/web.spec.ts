@@ -62,8 +62,9 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   const listUrl = page.url();
   await page.getByRole('button', { name: '+ Create issue' }).click();
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Build a landing page');
-  await expect(page.getByLabel('Issue type', { exact: true }).locator('option')).toHaveText(['Bug', 'Issue', 'Task', 'Sub-Task', 'Story']);
-  await page.getByLabel('Issue type', { exact: true }).selectOption('Story');
+  await expect(page.getByLabel('Issue type', { exact: true }).locator('option')).toHaveText(['Bug', 'Issue', 'Task', 'Sub-Task', 'Story', 'Idea']);
+  await expect(page.getByLabel('Issue type', { exact: true })).toHaveValue('Issue');
+  await page.getByLabel('Issue type', { exact: true }).selectOption('Idea');
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('0');
   await page.getByLabel('Priority', { exact: true }).fill('7');
   await page.getByRole('textbox', { name: 'Description', exact: true }).fill('# Goal\nA **simple** landing page.');
@@ -73,6 +74,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByLabel('Resolution date', { exact: true }).fill('2025-06-01T12:30:45.123');
   await page.getByRole('button', { name: 'Create issue', exact: true }).click();
   await expect(page).toHaveURL(/WEB-1$/);
+  await expect(page.getByLabel('Issue type', { exact: true })).toHaveValue('Idea');
   await page.getByRole('button', { name: 'Preview Description', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Goal', exact: true })).toBeVisible();
   await expect(page.locator('.markdown')).toHaveCSS('background-color', 'rgb(23, 28, 39)');
@@ -645,12 +647,12 @@ test('issue types appear as small accessible icons in table cells', async ({ pag
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Type icons', key: 'ICON' } })).json() as Project;
   const endpoint = url + '/api/projects/' + project.projectId + '/issues';
   const parent = await (await page.request.post(endpoint, { data: { title: 'Story work', issueType: 'Story' } })).json() as Issue;
-  for (const issueType of ['Bug', 'Issue', 'Task', 'Sub-Task']) {
+  for (const issueType of ['Bug', 'Issue', 'Task', 'Sub-Task', 'Idea']) {
     await page.request.post(endpoint, { data: { title: issueType + ' work', issueType, ...(issueType === 'Sub-Task' ? { parentIssueId: parent.issueId } : {}) } });
   }
   await page.goto(url + '/#/projects/' + project.projectId);
-  await expect(page.locator('.issues-table tbody tr')).toHaveCount(5);
-  for (const type of ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story']) {
+  await expect(page.locator('.issues-table tbody tr')).toHaveCount(6);
+  for (const type of ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story', 'Idea']) {
     const cell = page.locator('.issues-table tbody tr').filter({ hasText: type + ' work' }).locator('td').nth(1);
     const icon = cell.getByRole('img', { name: type, exact: true });
     await expect(icon).toBeVisible();

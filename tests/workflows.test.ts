@@ -346,7 +346,13 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
   await t.test('global issue types and parent relationships, including type conversion', async () => {
     assert.deepEqual(await api.issueTypes(), ISSUE_TYPES);
     const p = await api.createProject('Issue types', 'TYPES');
-    const parent = await api.createIssue(p.projectId, { title: 'Parent', issueType: 'Story' });
+    const idea = await api.createIssue(p.projectId, { title: 'Parent', issueType: 'Idea', notes: 'Initial idea' });
+    assert.equal(idea.issueType, 'Idea');
+    assert.equal(idea.status.statusId, p.issueStatuses[0]!.statusId);
+    const parent = await api.updateIssue(idea.issueId, { issueType: 'Story' });
+    assert.equal(parent.issueType, 'Story');
+    assert.equal(parent.issueKey, idea.issueKey);
+    assert.equal(parent.notes, idea.notes);
     let child = await api.createIssue(p.projectId, { title: 'Child', issueType: 'Sub-Task', parentIssueId: parent.issueId });
     assert.equal((await api.issue(child.issueKey)).parentIssueId, parent.issueId);
     assert.equal((await api.issues(p.projectId)).find(i => i.issueId === child.issueId)!.issueType, 'Sub-Task');

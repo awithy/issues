@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir, chmod, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { ApiClient } from '../shared/client.js';
+import { ISSUE_TYPES } from '../shared/types.js';
 import type { Issue, UpdateIssueInput, Project, StatusInput, ViewInput } from '../shared/types.js';
 import { readPassword } from './password.js';
 import { createTransport } from './transport.js';
@@ -58,7 +59,7 @@ function issueOptions(command: Command) {
     .option('--updated-at <timestamp>', 'Override update timestamp (ISO 8601 with timezone; for imports)')
     .option('--notes <markdown>', 'Notes Markdown')
     .option('--notes-file <path>', 'Read notes Markdown from a file')
-    .option('--issue-type <type>', 'Global issue type: Bug, Issue, Task, Sub-Task, Story')
+    .option('--issue-type <type>', 'Global issue type: ' + ISSUE_TYPES.join(', '))
     .option('--parent <issue-key-or-id>', 'Parent for a Sub-Task; use an empty string to clear when changing type')
     .option('--status <name-or-id>', 'Any project status (quote names containing spaces)')
     .option('--priority <number>', 'Integer priority within a status; lower comes first (default: 0)')

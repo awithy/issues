@@ -6,7 +6,7 @@ export interface Project { projectId: number; title: string; key: string; issueS
 export interface Attachment { attachmentId: number; filename: string; contentType: string; size: number; createdAt: string }
 export interface LinkedIssue { issueId: number; projectId: number; issueKey: string; title: string }
 export type IssueType = string;
-export const ISSUE_TYPES = ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story'] as const;
+export const ISSUE_TYPES = ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story', 'Idea'] as const;
 export interface Issue {
   issueId: number; projectId: number; issueKey: string; title: string;
   issueType: IssueType; parentIssueId: number | null;

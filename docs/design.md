@@ -158,7 +158,7 @@ Issue listings accept `viewId`, resolve its saved filters on the server, and app
 | `issueNumber` | Per-project number, unique together with `projectId`; optionally supplied on creation, otherwise allocated automatically. Immutable after creation. |
 | `issueKey` | Computed from project key and issue number, e.g. `WEB-123`; not separately stored. |
 | `title` | Required text; up to 300 characters. |
-| `issueType` | `IssueType` is a string; stored as `issue_type`. Global allowed values: Bug, Issue, Task, Sub-Task, Story. Defaults to Issue. |
+| `issueType` | `IssueType` is a string; stored as `issue_type`. Global allowed values: Bug, Issue, Task, Sub-Task, Story, Idea. Defaults to Issue. |
 | `parentIssueId` | Nullable integer self-reference, stored as `parent_issue_id`. Required for Sub-Tasks and forbidden for all other types. |
 | `description` | Markdown source stored as text; defaults to an empty string. |
 | `notes` | Independent Markdown source stored as text; defaults to an empty string. |
@@ -358,7 +358,7 @@ Issue creation accepts:
   createdAt?: string; // create-only ISO 8601 timestamp with timezone
   updatedAt?: string; // ISO 8601 timestamp with timezone; defaults to createdAt if supplied, otherwise now
   resolutionDate?: string | null; // ISO 8601 timestamp with timezone; defaults to null
-  issueType?: string; // Bug, Issue, Task, Sub-Task, Story; defaults to Issue
+  issueType?: string; // Bug, Issue, Task, Sub-Task, Story, Idea; defaults to Issue
   parentIssueId?: number | null; // non-null exactly when issueType is Sub-Task
   description?: string;
   notes?: string;
@@ -468,7 +468,7 @@ Runtime configuration is read from environment variables, with `.env` support:
 
 Startup validates users, connects to Postgres, applies schema migrations, and starts serving requests. SIGINT/SIGTERM initiate HTTP server shutdown and then close the database pool. Run the server from the repository root because schema, default user-config, and built web paths are relative to that directory.
 
-Numbered SQL files in `db/` are applied automatically or through `npm run db:migrate`, in order, once per database schema. `schema_migrations` records applied filenames. Migrations run in one transaction under a schema-scoped advisory lock so concurrent API startups are safe. `001.sql` remains the idempotent initial schema for compatibility with existing installations; `002.sql` adds issue types and parents, backfilling existing issues to Issue with no parent. `003.sql` adds the issue-links table without changing existing issues. `004.sql` adds nullable resolution dates, leaving existing timestamps and other issue data unchanged. `005.sql` adds optional attachment upload keys and their per-issue partial unique index; existing attachments have no key. `006.sql` adds project views with JSONB filters and cascading project ownership, leaving all existing projects and issues unchanged.
+Numbered SQL files in `db/` are applied automatically or through `npm run db:migrate`, in order, once per database schema. `schema_migrations` records applied filenames. Migrations run in one transaction under a schema-scoped advisory lock so concurrent API startups are safe. `001.sql` remains the idempotent initial schema for compatibility with existing installations; `002.sql` adds issue types and parents, backfilling existing issues to Issue with no parent. `003.sql` adds the issue-links table without changing existing issues. `004.sql` adds nullable resolution dates, leaving existing timestamps and other issue data unchanged. `005.sql` adds optional attachment upload keys and their per-issue partial unique index; existing attachments have no key. `006.sql` adds project views with JSONB filters and cascading project ownership, leaving all existing projects and issues unchanged. `007.sql` adds issue priority. `008.sql` allows the Idea issue type without changing existing issues.
 
 For production:
 
