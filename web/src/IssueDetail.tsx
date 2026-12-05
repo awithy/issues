@@ -6,22 +6,23 @@ import { ErrorNotice, MarkdownField, message } from './ui';
 import { IssueLinks } from './IssueLinks';
 import { IssueSubTasks } from './IssueSubTasks';
 import { ImageAttachments } from './ImageAttachments';
-const saveShortcut = { 'aria-keyshortcuts': 'Control+S Meta+S', title: 'Save changes (Ctrl+S / ⌘S)' };
+import type { IssueDraft } from './QuickCreateIssue';
+const saveShortcut = { 'aria-keyshortcuts': 'Control+S Meta+S' };
 function localDateTime(value: string) {
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
 }
-export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved, onDeleted }: {
-  api: ApiClient; project: Project; projects: Project[]; issueKey?: string; onBack: () => void;
+export function IssueDetail({ api, project, projects, issueKey, draft, onBack, onSaved, onDeleted }: {
+  api: ApiClient; project: Project; projects: Project[]; issueKey?: string; draft?: IssueDraft; onBack: () => void;
   onSaved: (issue: Issue) => void; onDeleted: () => void;
 }) {
   const [issue, setIssue] = useState<Issue>();
-  const [title, setTitle] = useState('');
-  const [issueType, setIssueType] = useState<IssueType>('Issue');
+  const [title, setTitle] = useState(draft?.title ?? '');
+  const [issueType, setIssueType] = useState<IssueType>(draft?.issueType ?? 'Issue');
   const [parentIssueId, setParentIssueId] = useState<number | null>(null);
   const [parents, setParents] = useState<Issue[]>([]);
   const [parentsLoading, setParentsLoading] = useState(false);
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(draft?.description ?? '');
   const [notes, setNotes] = useState('');
   const [statusId, setStatusId] = useState(project.issueStatuses[0].statusId);
   const [priority, setPriority] = useState('0');
@@ -40,7 +41,7 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
       if (event.key === 'Escape' && !event.repeat) {
         event.preventDefault();
         onBack();
-      } else if (issueKey && formRef.current && event.key.toLowerCase() === 's' &&
+      } else if (formRef.current && event.key.toLowerCase() === 's' &&
         (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         if (!busy && !event.repeat) formRef.current.requestSubmit();
@@ -48,7 +49,7 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [busy, issueKey, onBack]);
+  }, [busy, onBack]);
   useEffect(() => {
     if (!issueKey) return;
     let active = true;
@@ -89,14 +90,14 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
         <button type="button" className="danger ghost" disabled={busy} onClick={() => {
           if (confirm('Permanently delete ' + issue.issueKey + ' and all its attachments? This cannot be undone.')) void run(async () => { await api.deleteIssue(issue.issueId); onDeleted(); });
         }}>Delete issue</button>
-        <button type="submit" form={formId} className="primary" disabled={busy} {...saveShortcut}>{busy ? 'Working…' : 'Save changes'}</button>
+        <button type="submit" form={formId} className="primary" disabled={busy} {...saveShortcut} title="Save changes (Ctrl+S / ⌘S)">{busy ? 'Working…' : 'Save changes'}</button>
       </div>}
     </div>
     <ErrorNotice error={error} />
     {loading ? <p className="muted">Loading issue…</p> : issueKey && !issue ? null : <>
       <form id={formId} ref={formRef} onSubmit={save}>
         <div className="detail-layout"><div className="detail-main">
-          <label className="field">Title<input required maxLength={300} value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to happen?" /></label>
+          <label className="field">Title<input autoFocus={!issueKey} required maxLength={300} value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to happen?" /></label>
           <MarkdownField label="Description" value={description} onChange={setDescription} />
           <MarkdownField label="Notes" value={notes} onChange={setNotes} />
         </div><aside className="detail-meta card">
@@ -122,7 +123,7 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
           {issue && <p className="muted small">Created {new Date(issue.createdAt).toLocaleDateString()}<br />Updated {new Date(issue.updatedAt).toLocaleDateString()}</p>}
           <p className="muted small">Any status can move to any other status.</p>
         </aside></div>
-        <div className="save-bar"><button className="primary" disabled={busy} {...(issueKey ? saveShortcut : {})}>{busy ? 'Working…' : issue ? 'Save changes' : 'Create issue'}</button>
+        <div className="save-bar"><button className="primary" disabled={busy} {...saveShortcut} title={issueKey ? 'Save changes (Ctrl+S / ⌘S)' : 'Create issue (Ctrl+S / ⌘S)'}>{busy ? 'Working…' : issue ? 'Save changes' : 'Create issue'}</button>
           <span className="muted small">Description and Notes support Markdown.</span>
         </div>
       </form>

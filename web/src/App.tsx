@@ -3,6 +3,7 @@ import { ApiClient, ApiError } from '../../src/shared/client';
 import { ISSUE_PAGE_SIZES, type IssuePageSize, type IssueSort, type IssueSortColumn, type Issue, type Project, type ProjectView, type ViewInput } from '../../src/shared/types';
 import { ErrorNotice, Modal, message } from './ui';
 import { IssueDetail } from './IssueDetail';
+import { QuickCreateIssue, type IssueDraft } from './QuickCreateIssue';
 import { IssueStatusPicker } from './IssueStatusPicker';
 import { AddSubTasks } from './AddSubTasks';
 import { IssueTypeIcon } from './IssueTypeIcon';
@@ -22,12 +23,12 @@ export function App() {
   const [username, setUsername] = useState<string>();
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState('');
-  const [savedIssue, setSavedIssue] = useState<Issue>();
+  const [saveNotice, setSaveNotice] = useState<{ text: string }>();
   useEffect(() => {
-    if (!savedIssue) return;
-    const timeout = window.setTimeout(() => setSavedIssue(undefined), 3_000);
+    if (!saveNotice) return;
+    const timeout = window.setTimeout(() => setSaveNotice(undefined), 3_000);
     return () => window.clearTimeout(timeout);
-  }, [savedIssue]);
+  }, [saveNotice]);
   const [route, setRoute] = useState(readRoute);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -60,6 +61,8 @@ export function App() {
     } finally { setChanging(undefined); }
   }
   const [createProject, setCreateProject] = useState(false);
+  const [quickCreate, setQuickCreate] = useState(false);
+  const [newIssueDraft, setNewIssueDraft] = useState<{ hash: string; values: IssueDraft }>();
   const [subTaskParent, setSubTaskParent] = useState<Issue>();
   const [settings, setSettings] = useState(false);
   const [viewEditor, setViewEditor] = useState<{ projectId: number; view?: ProjectView; initialView?: ViewInput }>();
@@ -69,7 +72,8 @@ export function App() {
   const tableKey = username && project && !viewMissing ? projectPath(project.projectId, route.viewId) : undefined;
   const tableRef = useIssueTableScroll(tableKey, route.issue);
   const { selectedIssueId, setSelectedIssueId } = useIssueTableKeyboard({
-    tableKey, tableRef, rows: issueRows, enabled: !!tableKey && !route.issue && !loading,
+    tableKey, tableRef, rows: issueRows, enabled: !!tableKey && !route.issue, loading,
+    onCreate: () => setQuickCreate(true),
     onOpen: issue => navigate(project!.projectId, issue.issueKey, route.viewId),
     onChangeStatus: issue => { if (changing === undefined) setStatusPickerIssue(issue); },
     onAdjustPriority: async (issue, delta) => {
@@ -80,7 +84,11 @@ export function App() {
   });
   const editorProject = projects.find(p => p.projectId === viewEditor?.projectId);
   useEffect(() => {
-    const listener = () => { setRoute(readRoute()); setError(''); };
+    const listener = () => {
+      const hash = location.hash;
+      setRoute(readRoute()); setError(''); setQuickCreate(false);
+      setNewIssueDraft(draft => draft?.hash === hash ? draft : undefined);
+    };
     addEventListener('hashchange', listener); return () => removeEventListener('hashchange', listener);
   }, []);
   useEffect(() => {
@@ -140,23 +148,21 @@ export function App() {
       {!projects.length && <p className="muted small">{projectsLoading ? 'Loading projects…' : 'Your projects will appear here.'}</p>}
     </aside>
     <main className="main-content"><ErrorNotice error={error} />
-      <div role="status">{savedIssue && <span className="save-toast">Changes saved</span>}</div>
-      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={route.issue} api={api} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
+      <div role="status">{saveNotice && <span className="save-toast">{saveNotice.text}</span>}</div>
+      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
+        draft={route.issue === 'new' ? newIssueDraft?.values : undefined}
         onBack={() => navigate(project.projectId, undefined, route.viewId)}
         onSaved={issue => {
           setRevision(r => r + 1);
           const current = readRoute();
           if (current.projectId !== route.projectId || current.viewId !== route.viewId || current.issue !== route.issue) return;
-          if (route.issue === 'new') navigate(project.projectId, issue.issueKey, route.viewId);
-          else {
-            setSavedIssue(issue);
-            navigate(project.projectId, undefined, route.viewId);
-          }
+          setSaveNotice({ text: route.issue === 'new' ? 'Created ' + issue.issueKey : 'Changes saved' });
+          navigate(project.projectId, undefined, route.viewId);
         }}
         onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId); }} />
         : <>
           <div className="page-heading"><div><div className="eyebrow">{project.key} / {view ? 'VIEW' : 'PROJECT'}</div><h1>{view?.title ?? project.title}</h1>{view && <p className="muted">A saved view of {project.title}.</p>}</div>
-            <div className="heading-actions">{view && <><button className="secondary" onClick={() => setViewEditor({ projectId: project.projectId, view })}>Edit view</button><button className="secondary" onClick={() => setViewEditor({ projectId: project.projectId, initialView: { title: ('Copy of ' + view.title).slice(0, 300), filters: view.filters } })}>Duplicate view</button></>}<button className="secondary" onClick={() => setSettings(true)}>Project settings</button><button className="primary" onClick={() => navigate(project.projectId, 'new', route.viewId)}>+ Create issue</button></div>
+            <div className="heading-actions">{view && <><button className="secondary" onClick={() => setViewEditor({ projectId: project.projectId, view })}>Edit view</button><button className="secondary" onClick={() => setViewEditor({ projectId: project.projectId, initialView: { title: ('Copy of ' + view.title).slice(0, 300), filters: view.filters } })}>Duplicate view</button></>}<button className="secondary" onClick={() => setSettings(true)}>Project settings</button><button className="primary" aria-keyshortcuts="N" title="Create issue (N)" onClick={() => setQuickCreate(true)}>+ Create issue</button></div>
           </div>
           {view && <p className="view-summary muted small">Labels (all): {view.filters.labels.join(', ') || 'Any'} · Statuses (any): {view.filters.statusIds.map(id => project.issueStatuses.find(s => s.statusId === id)?.title ?? id).join(', ') || 'Any'} · Types (any): {view.filters.issueTypes.join(', ') || 'Any'}</p>}
           <div className="table-toolbar"><div className="toolbar-left"><h2>Issues <span className="count">{total}</span></h2><span className="divider" /><span className="muted small">{complete} complete</span></div>
@@ -182,7 +188,7 @@ export function App() {
               <td className="issue-actions"><button className="ghost" aria-label={'Add sub-tasks to ' + issue.issueKey} title="Add sub-tasks" onClick={() => setSubTaskParent(issue)}><IssueTypeIcon type="Sub-Task" /></button></td>
             </tr>)}</tbody></table>
             {!issues.length && <div className="empty-state"><span className="empty-icon">☷</span><h3>{loading ? 'Loading issues…' : view || search || statusFilter || labelFilters.length ? 'No matching issues' : 'A fresh start'}</h3>
-              {!loading && <><p>{view || search || statusFilter || labelFilters.length ? 'Try different search, status, or label filters, or edit the view filters.' : 'Create your first issue and give the work a place to live.'}</p>{!view && !search && !statusFilter && !labelFilters.length && <button className="secondary" onClick={() => navigate(project.projectId, 'new')}>Create first issue</button>}</>}
+              {!loading && <><p>{view || search || statusFilter || labelFilters.length ? 'Try different search, status, or label filters, or edit the view filters.' : 'Create your first issue and give the work a place to live.'}</p>{!view && !search && !statusFilter && !labelFilters.length && <button className="secondary" onClick={() => setQuickCreate(true)}>Create first issue</button>}</>}
             </div>}
           </div>
           <nav className="pagination" aria-label="Issue pagination">
@@ -196,9 +202,22 @@ export function App() {
               <button className="secondary" disabled={loading || page >= pageCount} onClick={() => setPage(p => p + 1)}>Next</button>
             </div>
           </nav>
-          <p className="table-hint">Click a row to select it, or an issue key/title to edit details. Use J/K to move selection and Enter to open it. Shift+K raises priority; Shift+J lowers it, shifting conflicts within the same status. Press S to change status, then ↑/↓ and Enter to save (Esc cancels), or use the status dropdown. Click a label to filter. Click Key, Type, Status, or Assignee to sort. Status sorting uses priority within each status (lower first). Sub-Tasks stay visible regardless of status when their parent matches the filters, and are grouped beneath parents on this page. Other filters still apply.</p>
+          <p className="table-hint">Click a row to select it, or an issue key/title to edit details. Press N to create an issue. Use J/K to move selection and Enter to open it. Shift+K raises priority; Shift+J lowers it, shifting conflicts within the same status. Press S to change status, then ↑/↓ and Enter to save (Esc cancels), or use the status dropdown. Click a label to filter. Click Key, Type, Status, or Assignee to sort. Status sorting uses priority within each status (lower first). Sub-Tasks stay visible regardless of status when their parent matches the filters, and are grouped beneath parents on this page. Other filters still apply.</p>
         </> : <div className="welcome"><span className="empty-icon">▦</span><h1>{projectsLoading ? 'Loading projects…' : route.projectId ? 'Project not found' : 'Make room for the work.'}</h1><p className="muted">Start with a project. Add issues. Keep moving.</p><button className="primary" onClick={() => setCreateProject(true)}>+ Create project</button></div>}
     </main></div>
+    {quickCreate && project && !route.issue && !viewMissing && <QuickCreateIssue api={api} projectId={project.projectId}
+      onClose={() => setQuickCreate(false)}
+      onCreated={issue => {
+        setRevision(r => r + 1);
+        const current = readRoute();
+        if (current.projectId !== project.projectId || current.viewId !== route.viewId || current.issue) return;
+        setQuickCreate(false);
+        setSaveNotice({ text: 'Created ' + issue.issueKey });
+      }}
+      onMoreOptions={values => {
+        setNewIssueDraft({ hash: '#' + projectPath(project.projectId, route.viewId, 'new'), values });
+        navigate(project.projectId, 'new', route.viewId);
+      }} />}
     {statusPickerIssue && project && <IssueStatusPicker issue={statusPickerIssue} statuses={project.issueStatuses}
       onSave={async statusId => {
         const index = issueRows.findIndex(({ issue }) => issue.issueId === statusPickerIssue.issueId);

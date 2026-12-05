@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Issue } from '../../src/shared/types';
 import type { IssueRow } from './issueRows';
 
-export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, onOpen, onChangeStatus, onAdjustPriority }: {
+export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loading, onCreate, onOpen, onChangeStatus, onAdjustPriority }: {
   tableKey: string | undefined;
   tableRef: RefObject<HTMLDivElement | null>;
   rows: IssueRow[];
   enabled: boolean;
+  loading: boolean;
+  onCreate: () => void;
   onOpen: (issue: Issue) => void;
   onChangeStatus: (issue: Issue) => void;
   onAdjustPriority: (issue: Issue, delta: -1 | 1) => Promise<void>;
@@ -15,8 +17,8 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, onOpe
   const [selectedId, setSelectedId] = useState<number>();
   useEffect(() => { setSelectedId(undefined); }, [tableKey]);
   useEffect(() => {
-    if (enabled && !rows.some(({ issue }) => issue.issueId === selectedId)) setSelectedId(undefined);
-  }, [enabled, rows, selectedId]);
+    if (enabled && !loading && !rows.some(({ issue }) => issue.issueId === selectedId)) setSelectedId(undefined);
+  }, [enabled, loading, rows, selectedId]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -25,6 +27,13 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, onOpe
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return;
       const key = event.key.toLowerCase();
+      if (key === 'n' && !event.shiftKey) {
+        if (event.repeat) return;
+        event.preventDefault();
+        onCreate();
+        return;
+      }
+      if (loading) return;
       if (event.shiftKey && (key === 'j' || key === 'k')) {
         const selected = rows.find(({ issue }) => issue.issueId === selectedId);
         if (!selected) return;
@@ -59,7 +68,7 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, onOpe
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled, rows, selectedId, tableRef, onOpen, onChangeStatus, onAdjustPriority]);
+  }, [enabled, loading, rows, selectedId, tableRef, onCreate, onOpen, onChangeStatus, onAdjustPriority]);
 
   return { selectedIssueId: selectedId, setSelectedIssueId: setSelectedId };
 }
