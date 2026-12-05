@@ -11,6 +11,7 @@ import { ProjectSettings } from './ProjectSettings';
 import { ViewSettings } from './ViewSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { ProjectPicker } from './ProjectPicker';
+import { projectsWithIcons } from './projectIcons';
 import { groupIssueRows } from './issueRows';
 import { useIssueTableScroll } from './useIssueTableScroll';
 import { useIssueTableKeyboard } from './useIssueTableKeyboard';
@@ -36,6 +37,7 @@ export function App() {
   }, [saveNotice]);
   const [route, setRoute] = useState(readRoute);
   const [projects, setProjects] = useState<Project[]>([]);
+  const projectLinks = useMemo(() => projectsWithIcons(projects), [projects]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [issues, setIssues] = useState<Issue[]>([]);
   const issueRows = useMemo(() => groupIssueRows(issues), [issues]);
@@ -162,11 +164,12 @@ export function App() {
       }}>Log out</button></div>
     </header>
     <div className="workspace"><aside className="sidebar"><div className="sidebar-heading"><span>PROJECTS</span><button className="ghost" aria-label="Create project" onClick={() => setCreateProject(true)}>+</button></div>
-      <nav aria-label="Projects">{projects.map(p => {
+      <nav aria-label="Projects">{projectLinks.map(({ project: p, initials, color }) => {
         const expanded = route.projectId === p.projectId;
         return <div className="project-nav-group" key={p.projectId}>
           <a className={'project-link ' + (expanded && !route.viewId ? 'selected' : '')} href={'#' + projectPath(p.projectId)}
             aria-expanded={expanded} aria-current={expanded && !route.viewId && !route.issue ? 'page' : undefined}>
+            <span className="project-icon" aria-hidden="true" style={{ backgroundColor: color }}>{initials}</span>
             <strong>{p.title}</strong><small>{p.key}</small>
           </a>
           {expanded && <div className="project-views">{p.views.map(v => <a key={v.viewId} className={'view-link ' + (route.viewId === v.viewId ? 'selected' : '')} aria-current={route.viewId === v.viewId ? 'page' : undefined} href={'#' + projectPath(p.projectId, v.viewId)}>{v.title}</a>)}
