@@ -153,9 +153,17 @@ export function createApp(options: { pool: pg.Pool; users: User[]; publicOrigin?
   router.use((_req, _res, next) => next(new HttpError(404, 'API endpoint not found')));
   app.use('/api', router);
   const webDir = options.webDir ?? resolve('dist/web');
-  if (existsSync(resolve(webDir, 'index.html'))) {
-    app.use(express.static(webDir));
-    app.get('/{*path}', (_req, res) => res.sendFile(resolve(webDir, 'index.html')));
+  const webIndex = resolve(webDir, 'index.html');
+  if (existsSync(webIndex)) {
+    // Vite fingerprints the files under /assets; only the HTML points to the current build.
+    app.use('/assets', express.static(resolve(webDir, 'assets'), { immutable: true, maxAge: '1y' }));
+    app.use('/assets', (_req, res) => res.set('Cache-Control', 'no-store').sendStatus(404));
+    app.use(express.static(webDir, {
+      setHeaders: (res, path) => {
+        if (path === webIndex) res.setHeader('Cache-Control', 'no-store');
+      },
+    }));
+    app.get('/{*path}', (_req, res) => res.sendFile(webIndex, { headers: { 'Cache-Control': 'no-store' } }));
   }
   const errors: ErrorRequestHandler = (error, _req, res, _next) => {
     if (error instanceof z.ZodError) { res.status(400).json({ error: error.issues.map(i => (i.path.join('.') ? i.path.join('.') + ': ' : '') + i.message).join('; ') }); return; }

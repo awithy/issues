@@ -521,6 +521,10 @@ For production:
 - Protect config and session files; do not expose them as static assets.
 - Back up Postgres to include issues, attachments, and session data together. A restored session remains subject to expiration and current user configuration.
 
+The HTML entry point (including client-side routes) is served with `Cache-Control: no-store`. Vite fingerprints files in `/assets/`, so they can be cached for a year as immutable. Missing `/assets/` URLs return an uncached 404 rather than the HTML entry point. Preserve these cache policies at the reverse proxy and purge any previously cached HTML when first deploying this policy.
+
+Vite clears `dist/web` when it builds. For live rollouts, build outside the directory being served, make the new assets available before switching the HTML, and keep the preceding release’s fingerprinted assets available briefly for requests already in flight.
+
 The supplied Compose file runs only Postgres, with a localhost port binding and persistent volume. Node and Vite run through npm commands; no separate application Docker image is currently provided.
 
 ## 10. Testing strategy
