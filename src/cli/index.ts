@@ -178,6 +178,14 @@ issueOptions(issues.command('update <issue>').option('--title <title>')).action(
   const client = await api(); const current = await client.issue(ref); const p = await client.project(current.projectId);
   showIssue(await client.updateIssue(ref, await input(options, p)));
 });
+issues.command('move <issue>').description('Move an issue to a status and position, renumbering priorities in that status')
+  .option('--status <name-or-id>', 'Destination status (default: current status)')
+  .option('--before <issue-key-or-id>', 'Place immediately before this issue (default: end of the status)')
+  .action(async (ref, options) => {
+    const client = await api(); const current = await client.issue(ref); const p = await client.project(current.projectId);
+    const before = options.before === undefined ? undefined : (await client.issue(options.before)).issueId;
+    showIssue(await client.moveIssue(current.issueId, options.status ? statusId(p, options.status) : current.status.statusId, before));
+  });
 issues.command('links <issue>').description('List undirected links to other issues').action(async ref => print((await (await api()).issue(ref)).linkedIssues));
 issues.command('link <issue> <other-issue>').description('Link two issues (visible from either issue)').action(async (ref, other) => {
   const client = await api(); await client.linkIssue(ref, other); showIssue(await client.issue(ref));

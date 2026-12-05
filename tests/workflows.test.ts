@@ -206,6 +206,33 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     assert.deepEqual(await api.issue(parent.issueId), before);
     await api.deleteProject(p.projectId);
   });
+  await t.test('board moves place issues before another issue or at the end, renumbering only the destination status', async () => {
+    const p = await api.createProject('Board moves', 'BOARD');
+    const [backlog, ready] = [p.issueStatuses[0]!.statusId, p.issueStatuses[2]!.statusId];
+    // Ties at priority 0 sort by descending issue number: c, b, a.
+    const a = await api.createIssue(p.projectId, { title: 'A', statusId: ready });
+    const b = await api.createIssue(p.projectId, { title: 'B', statusId: ready });
+    const c = await api.createIssue(p.projectId, { title: 'C', statusId: ready });
+    const moving = await api.createIssue(p.projectId, { title: 'Moving', statusId: backlog, priority: 5 });
+    const stays = await api.createIssue(p.projectId, { title: 'Stays', statusId: backlog, priority: 9 });
+    const order = async (statusId: number) => (await api.issues(p.projectId, { statusId })).map(i => i.title);
+
+    const moved = await api.moveIssue(moving.issueKey, ready, b.issueId);
+    assert.equal(moved.status.statusId, ready);
+    assert.deepEqual(await order(ready), ['C', 'Moving', 'B', 'A']);
+    assert.deepEqual((await api.issues(p.projectId, { statusId: ready })).map(i => i.priority), [0, 1, 2, 3]);
+    assert.equal((await api.issue(stays.issueId)).priority, 9); // Source status is untouched.
+    assert.equal((await api.issue(c.issueId)).updatedAt, c.updatedAt); // Displaced issues keep timestamps.
+    assert.ok(new Date(moved.updatedAt) > new Date(moving.updatedAt));
+
+    await api.moveIssue(c.issueId, ready);
+    assert.deepEqual(await order(ready), ['Moving', 'B', 'A', 'C']);
+    await api.moveIssue(a.issueId, ready, moving.issueId);
+    assert.deepEqual(await order(ready), ['A', 'Moving', 'B', 'C']);
+    await assert.rejects(api.moveIssue(b.issueId, backlog, a.issueId), failure(409)); // Stale target.
+    await assert.rejects(api.moveIssue(b.issueId, 2147483647), failure(400));
+    await api.deleteProject(p.projectId);
+  });
   await t.test('priority adjustments swap neighbors and shift collision chains only within a project/status', async () => {
     const p = await api.createProject('Priority shortcuts', 'MOVE');
     const first = await api.createIssue(p.projectId, { title: 'First', priority: 1 });
@@ -606,6 +633,8 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
       assert.match(await cli('issue', 'show', created.issueKey), /Linked issues/);
       await cli('issue', 'unlink', child.issueKey, created.issueKey);
       assert.deepEqual(JSON.parse(await cli('--json', 'issue', 'links', created.issueKey)), []);
+      const movedByCli = JSON.parse(await cli('--json', 'issue', 'move', child.issueKey, '--status', 'ready')) as Issue;
+      assert.equal(movedByCli.status.title, 'ready');
       await cli('issue', 'delete', child.issueKey, '--yes');
       assert.match(await cli('issue', 'list', 'CLI'), /From CLI/);
       const imported = JSON.parse(await cli('--json', 'issue', 'create', 'CLI', 'Imported from CLI', '--issue-number', '123', '--created-at', '2024-01-01T12:00:00Z', '--updated-at', '2024-02-01T12:00:00Z', '--resolution-date', '2024-02-01T12:00:00Z')) as Issue;

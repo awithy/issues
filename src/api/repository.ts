@@ -248,6 +248,38 @@ export class Repository {
       return this.issue(current.issueId, db);
     });
   }
+  async moveIssue(ref: string | number, statusId: number, beforeIssueId?: number) {
+    return transaction(this.pool, async db => {
+      const initial = await this.issue(ref, db);
+      await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR UPDATE', [initial.projectId]);
+      const current = await this.issue(ref, db);
+      const project = await this.project(current.projectId, db);
+      if (!project.issueStatuses.some(s => s.statusId === statusId)) throw new HttpError(400, 'Status does not belong to this project');
+      // Canonical status order, including issues hidden by filters or other board lanes.
+      const { rows } = await db.query<{ issue_id: number; priority: number }>(
+        'SELECT issue_id, priority FROM issues WHERE project_id=$1 AND status_id=$2 ORDER BY priority, issue_number DESC',
+        [current.projectId, statusId],
+      );
+      const others = rows.filter(row => row.issue_id !== current.issueId);
+      const index = beforeIssueId === undefined ? others.length : others.findIndex(row => row.issue_id === beforeIssueId);
+      if (index < 0 || beforeIssueId === current.issueId) throw new HttpError(409, 'The issue to move before is no longer in that status. Refresh and try again.');
+      const order = others.map(row => row.issue_id);
+      order.splice(index, 0, current.issueId);
+      if (current.status.statusId === statusId && order.every((id, i) => id === rows[i]!.issue_id)) return current;
+      // Renumber densely so drops between tied priorities are exact. Only changed rows are written,
+      // and only the moved issue's update timestamp advances.
+      const changed = others.flatMap(row => {
+        const priority = order.indexOf(row.issue_id);
+        return priority === row.priority ? [] : [[row.issue_id, priority]];
+      });
+      if (changed.length) await db.query(
+        'UPDATE issues i SET priority=v.priority FROM unnest($1::integer[], $2::integer[]) AS v(issue_id, priority) WHERE i.issue_id=v.issue_id',
+        [changed.map(c => c[0]), changed.map(c => c[1])],
+      );
+      await db.query('UPDATE issues SET status_id=$2, priority=$3, updated_at=now() WHERE issue_id=$1', [current.issueId, statusId, index]);
+      return this.issue(current.issueId, db);
+    });
+  }
   async deleteIssue(ref: string | number) {
     const issue = await this.issue(ref);
     await this.pool.query('DELETE FROM issues WHERE issue_id=$1', [issue.issueId]);

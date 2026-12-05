@@ -11,6 +11,7 @@ For architecture, data models, API contracts, authentication details, testing st
 - Undirected issue links, including across projects, visible from either issue.
 - Markdown comments on issues; paste images into Description, Notes, or comments to attach and embed them. Anyone can add or delete a comment; only its author can edit it.
 - Searchable issue table with pagination (100, 500, or 1000 items per page), status filters, clickable labels that add removable match-all filters, inline status changes, click or J/K row selection, Enter to open details, S to pick a status (↑/↓ then Enter selects the next issue after saving; Esc cancels), Shift+K/J to raise/lower priority (shifting conflicts within the same status), and sorting by Key, Type, Status, or Assignee (Status then numeric priority by default, in workflow order; lower priority numbers first).
+- A board layout for each project or view: status columns, a lane per parent with its sub-tasks, and drag-and-drop to change status or priority.
 - Shared saved views under each project, filtering by labels (match all), statuses (match any), and issue types (match any).
 - Integer issue priority (default **0**), ordering within a status and among sibling Sub-Tasks; never ranking across statuses.
 - Markdown Description and Notes with previews, labels, free-text assignees, and an optional resolution date.
@@ -109,6 +110,7 @@ issctl issue update WEB-1 --status backlog --notes-file ./notes.md
 issctl issue update WEB-1 --description-file ./description.md
 issctl issue update WEB-1 --labels "" --assignee ""
 
+issctl issue move WEB-1 --status ready --before WEB-3   # board-style placement
 issctl issue link WEB-1 WEB-2
 issctl issue links WEB-1
 issctl issue unlink WEB-2 WEB-1

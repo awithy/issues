@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { Locator } from '@playwright/test';
 import { test, expect } from './webTest.js';
 import type { Issue, Project } from '../src/shared/types.js';
 
@@ -476,6 +477,71 @@ test('priority orders roots and siblings within statuses while children stay und
   await page.getByRole('button', { name: 'Sort by Status', exact: true }).click();
   await expect(keys).toHaveText([parent, later, first, second, otherParent].map(i => i.issueKey));
   await expect(keys.nth(1).locator('..')).toHaveCSS('padding-inline-start', '42px');
+  await page.request.delete(url + '/api/projects/' + project.projectId);
+});
+
+test('board: status columns, sub-task lanes, and dragging cards to change status and priority', async ({ page }) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Board work', key: 'BRD' } })).json() as Project;
+  const [backlog, design] = project.issueStatuses;
+  const endpoint = url + '/api/projects/' + project.projectId + '/issues';
+  async function create(title: string, statusId: number, parent?: Issue) {
+    const response = await page.request.post(endpoint, { data: { title, statusId, issueType: parent ? 'Sub-Task' : 'Task', parentIssueId: parent?.issueId } });
+    expect(response.ok()).toBeTruthy();
+    return await response.json() as Issue;
+  }
+  const parent = await create('Parent story', backlog!.statusId);
+  const childA = await create('Child A', backlog!.statusId, parent);
+  const childB = await create('Child B', design!.statusId, parent);
+  const first = await create('First loose', backlog!.statusId);
+  const second = await create('Second loose', backlog!.statusId);
+  async function drag(card: Locator, target: Locator, edge: 'top' | 'bottom') {
+    await card.scrollIntoViewIfNeeded();
+    const from = (await card.boundingBox())!;
+    await page.mouse.move(from.x + 20, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 30, from.y + from.height / 2, { steps: 5 });
+    const to = (await target.boundingBox())!;
+    const y = edge === 'top' ? to.y + 5 : to.y + to.height - 5;
+    await page.mouse.move(to.x + 30, y, { steps: 15 });
+    await page.mouse.move(to.x + 32, y, { steps: 2 });
+    await page.mouse.up();
+  }
+  const cell = (name: string) => page.getByRole('list', { name, exact: true });
+  const keys = (name: string) => cell(name).locator('.board-card .issue-key');
+
+  await page.goto(url + '/#/projects/' + project.projectId);
+  await page.getByRole('navigation', { name: 'Layout' }).getByRole('link', { name: 'Board' }).click();
+  await expect(page).toHaveURL(/\/board$/);
+  await expect(page.locator('.board-column-heading')).toHaveText(['backlog3', 'design1', 'ready0', 'in progress0', 'done0', 'archived0']);
+  const lane = page.getByRole('group', { name: 'Lane ' + parent.issueKey });
+  await expect(lane).toContainText('Parent story');
+  await expect(lane).toContainText('0/2 done');
+  await expect(keys('backlog in ' + parent.issueKey)).toHaveText([childA.issueKey]);
+  await expect(keys('design in ' + parent.issueKey)).toHaveText([childB.issueKey]);
+  // Equal priorities sort newest first.
+  await expect(keys('backlog in Other issues')).toHaveText([second.issueKey, first.issueKey]);
+
+  // Reorder within a column, then move to another column within the same lane.
+  const loose = cell('backlog in Other issues');
+  await drag(loose.getByRole('button', { name: first.issueKey + ' First loose' }), loose.locator('.board-card').first(), 'top');
+  await expect(keys('backlog in Other issues')).toHaveText([first.issueKey, second.issueKey]);
+  await drag(cell('backlog in ' + parent.issueKey).locator('.board-card').first(), cell('design in ' + parent.issueKey), 'bottom');
+  await expect(keys('design in ' + parent.issueKey)).toHaveText([childB.issueKey, childA.issueKey]);
+  await expect(keys('backlog in ' + parent.issueKey)).toHaveText([]);
+
+  await page.reload();
+  await expect(keys('backlog in Other issues')).toHaveText([first.issueKey, second.issueKey]);
+  await expect(keys('design in ' + parent.issueKey)).toHaveText([childB.issueKey, childA.issueKey]);
+  const moved = await (await page.request.get(url + '/api/issues/' + childA.issueKey)).json() as Issue;
+  expect(moved.status.title).toBe('design');
+
+  // Cards open details, and returning keeps the board.
+  await cell('design in ' + parent.issueKey).getByRole('link', { name: 'Child A' }).click();
+  await expect(page).toHaveURL(new RegExp('/board/issues/' + childA.issueKey + '$'));
+  await page.getByRole('button', { name: /Back to issues/ }).click();
+  await expect(page).toHaveURL(/\/board$/);
+  await expect(lane).toBeVisible();
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
 

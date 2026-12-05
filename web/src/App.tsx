@@ -14,12 +14,13 @@ import { ProjectPicker } from './ProjectPicker';
 import { groupIssueRows } from './issueRows';
 import { useIssueTableScroll } from './useIssueTableScroll';
 import { useIssueTableKeyboard } from './useIssueTableKeyboard';
+import { IssueBoard } from './IssueBoard';
 function readRoute() {
-  const match = location.hash.match(/^#\/projects\/(\d+)(?:\/views\/(\d+))?(?:\/issues\/([^/]+))?$/);
-  return { projectId: match ? Number(match[1]) : undefined, viewId: match?.[2] ? Number(match[2]) : undefined, issue: match?.[3] };
+  const match = location.hash.match(/^#\/projects\/(\d+)(?:\/views\/(\d+))?(\/board)?(?:\/issues\/([^/]+))?$/);
+  return { projectId: match ? Number(match[1]) : undefined, viewId: match?.[2] ? Number(match[2]) : undefined, board: !!match?.[3], issue: match?.[4] };
 }
-function projectPath(projectId: number, viewId?: number, issue?: string) { return '/projects/' + projectId + (viewId ? '/views/' + viewId : '') + (issue ? '/issues/' + issue : ''); }
-function navigate(projectId?: number, issue?: string, viewId?: number) { location.hash = projectId ? projectPath(projectId, viewId, issue) : ''; }
+function projectPath(projectId: number, viewId?: number, issue?: string, board = false) { return '/projects/' + projectId + (viewId ? '/views/' + viewId : '') + (board ? '/board' : '') + (issue ? '/issues/' + issue : ''); }
+function navigate(projectId?: number, issue?: string, viewId?: number, board = false) { location.hash = projectId ? projectPath(projectId, viewId, issue, board) : ''; }
 export function App() {
   const api = useMemo(() => new ApiClient(), []);
   const [username, setUsername] = useState<string>();
@@ -72,13 +73,15 @@ export function App() {
   const project = projects.find(p => p.projectId === route.projectId);
   const view = project?.views.find(v => v.viewId === route.viewId);
   const viewMissing = !!route.viewId && !!project && !view;
-  const tableKey = username && project && !viewMissing ? projectPath(project.projectId, route.viewId) : undefined;
+  const tableKey = username && project && !viewMissing ? projectPath(project.projectId, route.viewId, undefined, route.board) : undefined;
+  const boardColumns = project ? project.issueStatuses.filter(s => !view?.filters.statusIds.length || view.filters.statusIds.includes(s.statusId)) : [];
+  const issueHref = (issue: Issue) => '#' + projectPath(project!.projectId, route.viewId, issue.issueKey, route.board);
   const tableRef = useIssueTableScroll(tableKey, route.issue);
   const { selectedIssueId, setSelectedIssueId } = useIssueTableKeyboard({
-    tableKey, tableRef, rows: issueRows, enabled: !!tableKey && !route.issue, loading,
+    tableKey, tableRef, rows: route.board ? [] : issueRows, enabled: !!tableKey && !route.issue, loading,
     onCreate: () => setQuickCreate(true),
     onSwitchProject: () => setProjectPicker(true),
-    onOpen: issue => navigate(project!.projectId, issue.issueKey, route.viewId),
+    onOpen: issue => navigate(project!.projectId, issue.issueKey, route.viewId, route.board),
     onChangeStatus: issue => { if (changing === undefined) setStatusPickerIssue(issue); },
     onAdjustPriority: async (issue, delta) => {
       setError('');
@@ -115,6 +118,16 @@ export function App() {
     if (!username || !project || viewMissing) { setIssues([]); setTotal(0); setComplete(0); return; }
     let active = true; setLoading(true);
     const timeout = setTimeout(() => {
+      if (route.board) {
+        // The board shows every matching issue in workflow/priority order, without pagination.
+        api.issues(project.projectId, { search, labels: labelFilters, viewId: route.viewId, includeSubTasks: true, sortBy: 'status', sortDirection: 'asc' })
+          .then(list => {
+            if (!active) return;
+            setIssues(list); setTotal(list.length); setComplete(list.filter(i => i.status.isComplete).length);
+          }).catch(error => { if (active) setError(message(error)); })
+          .finally(() => { if (active) setLoading(false); });
+        return;
+      }
       api.issuesPage(project.projectId, { page, pageSize }, { search, statusId: statusFilter ? Number(statusFilter) : undefined, labels: labelFilters, viewId: route.viewId, includeSubTasks: true, ...sort })
         .then(result => {
           if (!active) return;
@@ -123,7 +136,7 @@ export function App() {
         .finally(() => { if (active) setLoading(false); });
     }, 150);
     return () => { active = false; clearTimeout(timeout); };
-  }, [api, username, project?.projectId, route.issue, route.viewId, viewMissing, search, statusFilter, labelFilters, page, pageSize, sort, revision]);
+  }, [api, username, project?.projectId, route.issue, route.viewId, route.board, viewMissing, search, statusFilter, labelFilters, page, pageSize, sort, revision]);
   useEffect(() => {
     if (statusPickerIssue || loading || statusPickerNextIssueId === undefined) return;
     const row = tableRef.current?.querySelector<HTMLTableRowElement>(`tr[data-issue-id="${statusPickerNextIssueId}"]`);
@@ -159,26 +172,43 @@ export function App() {
       <div role="status">{saveNotice && <span className="save-toast">{saveNotice.text}</span>}</div>
       {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} username={username} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
         draft={route.issue === 'new' ? newIssueDraft?.values : undefined}
-        onBack={() => navigate(project.projectId, undefined, route.viewId)}
+        onBack={() => navigate(project.projectId, undefined, route.viewId, route.board)}
         onSaved={issue => {
           setRevision(r => r + 1);
           const current = readRoute();
-          if (current.projectId !== route.projectId || current.viewId !== route.viewId || current.issue !== route.issue) return;
+          if (current.projectId !== route.projectId || current.viewId !== route.viewId || current.board !== route.board || current.issue !== route.issue) return;
           setSaveNotice({ text: route.issue === 'new' ? 'Created ' + issue.issueKey : 'Changes saved' });
-          navigate(project.projectId, undefined, route.viewId);
+          navigate(project.projectId, undefined, route.viewId, route.board);
         }}
-        onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId); }} />
+        onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId, route.board); }} />
         : <>
           <div className="page-heading"><div><div className="eyebrow">{project.key} / {view ? 'VIEW' : 'PROJECT'}</div><h1>{view?.title ?? project.title}</h1>{view && <p className="muted">A saved view of {project.title}.</p>}</div>
             <div className="heading-actions">{view && <><button className="secondary" onClick={() => setViewEditor({ projectId: project.projectId, view })}>Edit view</button><button className="secondary" onClick={() => setViewEditor({ projectId: project.projectId, initialView: { title: ('Copy of ' + view.title).slice(0, 300), filters: view.filters } })}>Duplicate view</button></>}<button className="secondary" onClick={() => setSettings(true)}>Project settings</button><button className="primary" aria-keyshortcuts="N" title="Create issue (N)" onClick={() => setQuickCreate(true)}>+ Create issue</button></div>
           </div>
           {view && <p className="view-summary muted small">Labels (all): {view.filters.labels.join(', ') || 'Any'} · Statuses (any): {view.filters.statusIds.map(id => project.issueStatuses.find(s => s.statusId === id)?.title ?? id).join(', ') || 'Any'} · Types (any): {view.filters.issueTypes.join(', ') || 'Any'}</p>}
-          <div className="table-toolbar"><div className="toolbar-left"><h2>Issues <span className="count">{total}</span></h2><span className="divider" /><span className="muted small">{complete} complete</span></div>
+          <div className="table-toolbar"><div className="toolbar-left"><h2>Issues <span className="count">{total}</span></h2><span className="divider" /><span className="muted small">{complete} complete</span>
+            <nav className="layout-toggle" aria-label="Layout">
+              <a href={'#' + projectPath(project.projectId, route.viewId)} aria-current={!route.board ? 'page' : undefined}>Table</a>
+              <a href={'#' + projectPath(project.projectId, route.viewId, undefined, true)} aria-current={route.board ? 'page' : undefined}>Board</a>
+            </nav></div>
             <div className="filters"><input aria-label="Search issues" placeholder="Search issues…" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-              <select aria-label="Filter by status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">All statuses</option>{project.issueStatuses.map(s => <option key={s.statusId} value={s.statusId}>{s.title}</option>)}</select>
+              {!route.board && <select aria-label="Filter by status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">All statuses</option>{project.issueStatuses.map(s => <option key={s.statusId} value={s.statusId}>{s.title}</option>)}</select>}
             </div>
           </div>
           {labelFilters.length > 0 && <div className="label-filters" role="group" aria-label="Active label filters"><span className="muted small">Labels (all):</span>{labelFilters.map(label => <button className="label" key={label} aria-label={'Remove label filter ' + label} onClick={() => { setLabelFilters(previous => previous.filter(value => value !== label)); setPage(1); }}>{label}<span aria-hidden="true">×</span></button>)}</div>}
+          {route.board ? <>
+            <IssueBoard issues={issues} loading={loading} columns={boardColumns} statuses={project.issueStatuses} boardRef={tableRef} changing={changing} issueHref={issueHref}
+              onChangeStatus={async (issue, statusId) => {
+                try { await changeIssueStatus(issue, statusId); } catch (error) { setError(message(error)); }
+              }}
+              onMove={async (issue, statusId, beforeIssueId) => {
+                setError('');
+                try { await api.moveIssue(issue.issueId, statusId, beforeIssueId); }
+                catch (error) { setError(message(error)); }
+                finally { setRevision(r => r + 1); }
+              }} />
+            <p className="table-hint">Drag cards between columns to change status, or up and down to change priority. Sub-Tasks are grouped in a lane under their parent and stay in that lane.</p>
+          </> : <>
           <div className="table-wrap" ref={tableRef} aria-busy={loading}><table className="issues-table"><thead><tr><SortHeader column="key" title="Key" sort={sort} onSort={sortIssues} /><SortHeader column="type" title="Type" sort={sort} onSort={sortIssues} /><th>Title</th><SortHeader column="status" title="Status" sort={sort} onSort={sortIssues} /><th scope="col" title="Lower numbers come first within each status">Priority</th><SortHeader column="assignee" title="Assignee" sort={sort} onSort={sortIssues} /><th>Labels</th><th scope="col" aria-label="Actions" /></tr></thead>
             <tbody>{issueRows.map(({ issue, depth }) => <tr key={issue.issueId} data-issue-id={issue.issueId} tabIndex={-1} className={selectedIssueId === issue.issueId ? 'selected' : undefined} aria-current={selectedIssueId === issue.issueId ? 'true' : undefined} onClick={event => {
               setSelectedIssueId(issue.issueId);
@@ -211,6 +241,7 @@ export function App() {
             </div>
           </nav>
           <p className="table-hint">Click a row to select it, or an issue key/title to edit details. Click a label to filter. Click Key, Type, Status, or Assignee to sort. Status sorting uses priority within each status (lower first). Sub-Tasks stay visible regardless of status when their parent matches the filters, and are grouped beneath parents on this page. Other filters still apply.</p>
+          </>}
         </> : <div className="welcome"><span className="empty-icon">▦</span><h1>{projectsLoading ? 'Loading projects…' : route.projectId ? 'Project not found' : 'Make room for the work.'}</h1><p className="muted">Start with a project. Add issues. Keep moving.</p><button className="primary" onClick={() => setCreateProject(true)}>+ Create project</button></div>}
     </main></div>
     {tableKey && <ShortcutHelp key={tableKey} />}
@@ -226,8 +257,8 @@ export function App() {
         setSaveNotice({ text: 'Created ' + issue.issueKey });
       }}
       onMoreOptions={values => {
-        setNewIssueDraft({ hash: '#' + projectPath(project.projectId, route.viewId, 'new'), values });
-        navigate(project.projectId, 'new', route.viewId);
+        setNewIssueDraft({ hash: '#' + projectPath(project.projectId, route.viewId, 'new', route.board), values });
+        navigate(project.projectId, 'new', route.viewId, route.board);
       }} />}
     {statusPickerIssue && project && <IssueStatusPicker issue={statusPickerIssue} statuses={project.issueStatuses}
       onSave={async statusId => {
