@@ -1086,6 +1086,7 @@ test('saved views: sidebar, persisted filters, shared table and editing/deletion
   await page.goto(url + '/#/projects/' + project.projectId);
   const rows = page.locator('.issues-table tbody tr');
   await expect(rows).toHaveCount(5);
+  await expect(page.getByText('Everything that needs to happen, in one place.', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Create view under View project', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('View title', { exact: true }).fill('Urgent work');
@@ -1098,6 +1099,7 @@ test('saved views: sidebar, persisted filters, shared table and editing/deletion
   await expect(page).toHaveURL(/\/views\/\d+$/);
   const viewUrl = page.url();
   await expect(page.getByRole('heading', { name: 'Urgent work', exact: true })).toBeVisible();
+  await expect(page.getByText('A saved view of View project.', { exact: true })).toBeVisible();
   await expect(page.locator('.project-nav-group').filter({ hasText: 'View project' }).getByRole('link', { name: 'Urgent work', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(rows).toHaveCount(2);
   await expect(rows).toContainText(['Matching bug', 'Matching task']);
