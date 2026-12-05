@@ -3,7 +3,8 @@ export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 export class ApiClient {
-  constructor(public baseUrl = '/api', public token?: string, private fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)) {}
+  constructor(public baseUrl = '/api', public token?: string,
+    private fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis), private onIssueChange?: () => void) {}
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
     if (this.token) headers.set('Authorization', 'Bearer ' + this.token);
@@ -15,11 +16,16 @@ export class ApiClient {
     }
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
+  private async changeIssueData<T>(path: string, init: RequestInit) {
+    const result = await this.request<T>(path, init);
+    this.onIssueChange?.();
+    return result;
+  }
   login(username: string, password: string) { return this.request<{ username: string; token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }); }
   logout() { return this.request<void>('/auth/logout', { method: 'POST' }); }
   me() { return this.request<{ username: string }>('/auth/me'); }
   issueTypes() { return this.request<IssueType[]>('/issue-types'); }
-  projects() { return this.request<Project[]>('/projects'); }
+  projects(sort?: 'recent') { return this.request<Project[]>(sort ? '/projects?sort=' + sort : '/projects'); }
   project(id: number) { return this.request<Project>('/projects/' + id); }
   createProject(title: string, key: string) { return this.request<Project>('/projects', { method: 'POST', body: JSON.stringify({ title, key }) }); }
   updateProject(id: number, data: { title?: string; issueStatuses?: StatusInput[] }) { return this.request<Project>('/projects/' + id, { method: 'PATCH', body: JSON.stringify(data) }); }
@@ -52,20 +58,20 @@ export class ApiClient {
   }
   issue(id: number | string) { return this.request<Issue>('/issues/' + encodeURIComponent(id)); }
   subTasks(id: number | string) { return this.request<Issue[]>('/issues/' + encodeURIComponent(id) + '/sub-tasks'); }
-  createIssue(projectId: number, data: CreateIssueInput) { return this.request<Issue>('/projects/' + projectId + '/issues', { method: 'POST', body: JSON.stringify(data) }); }
-  updateIssue(id: number | string, data: UpdateIssueInput) { return this.request<Issue>('/issues/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(data) }); }
-  adjustIssuePriority(id: number | string, delta: -1 | 1) { return this.request<Issue>('/issues/' + encodeURIComponent(id) + '/priority', { method: 'POST', body: JSON.stringify({ delta }) }); }
-  moveIssue(id: number | string, statusId: number, beforeIssueId?: number) { return this.request<Issue>('/issues/' + encodeURIComponent(id) + '/move', { method: 'POST', body: JSON.stringify({ statusId, beforeIssueId }) }); }
-  deleteIssue(id: number | string) { return this.request<void>('/issues/' + encodeURIComponent(id), { method: 'DELETE' }); }
-  linkIssue(id: number | string, other: number | string) { return this.request<void>('/issues/' + encodeURIComponent(id) + '/links/' + encodeURIComponent(other), { method: 'PUT' }); }
-  unlinkIssue(id: number | string, other: number | string) { return this.request<void>('/issues/' + encodeURIComponent(id) + '/links/' + encodeURIComponent(other), { method: 'DELETE' }); }
+  createIssue(projectId: number, data: CreateIssueInput) { return this.changeIssueData<Issue>('/projects/' + projectId + '/issues', { method: 'POST', body: JSON.stringify(data) }); }
+  updateIssue(id: number | string, data: UpdateIssueInput) { return this.changeIssueData<Issue>('/issues/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(data) }); }
+  adjustIssuePriority(id: number | string, delta: -1 | 1) { return this.changeIssueData<Issue>('/issues/' + encodeURIComponent(id) + '/priority', { method: 'POST', body: JSON.stringify({ delta }) }); }
+  moveIssue(id: number | string, statusId: number, beforeIssueId?: number) { return this.changeIssueData<Issue>('/issues/' + encodeURIComponent(id) + '/move', { method: 'POST', body: JSON.stringify({ statusId, beforeIssueId }) }); }
+  deleteIssue(id: number | string) { return this.changeIssueData<void>('/issues/' + encodeURIComponent(id), { method: 'DELETE' }); }
+  linkIssue(id: number | string, other: number | string) { return this.changeIssueData<void>('/issues/' + encodeURIComponent(id) + '/links/' + encodeURIComponent(other), { method: 'PUT' }); }
+  unlinkIssue(id: number | string, other: number | string) { return this.changeIssueData<void>('/issues/' + encodeURIComponent(id) + '/links/' + encodeURIComponent(other), { method: 'DELETE' }); }
   comments(id: number | string) { return this.request<IssueComment[]>('/issues/' + encodeURIComponent(id) + '/comments'); }
-  addComment(id: number | string, body: string) { return this.request<IssueComment>('/issues/' + encodeURIComponent(id) + '/comments', { method: 'POST', body: JSON.stringify({ body }) }); }
-  updateComment(id: number, body: string) { return this.request<IssueComment>('/comments/' + id, { method: 'PATCH', body: JSON.stringify({ body }) }); }
-  deleteComment(id: number) { return this.request<void>('/comments/' + id, { method: 'DELETE' }); }
+  addComment(id: number | string, body: string) { return this.changeIssueData<IssueComment>('/issues/' + encodeURIComponent(id) + '/comments', { method: 'POST', body: JSON.stringify({ body }) }); }
+  updateComment(id: number, body: string) { return this.changeIssueData<IssueComment>('/comments/' + id, { method: 'PATCH', body: JSON.stringify({ body }) }); }
+  deleteComment(id: number) { return this.changeIssueData<void>('/comments/' + id, { method: 'DELETE' }); }
   upload(id: number | string, file: Blob, filename: string, idempotencyKey?: string) {
     const form = new FormData(); form.set('file', file, filename);
-    return this.request<Attachment>('/issues/' + encodeURIComponent(id) + '/attachments', { method: 'POST', body: form, headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined });
+    return this.changeIssueData<Attachment>('/issues/' + encodeURIComponent(id) + '/attachments', { method: 'POST', body: form, headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined });
   }
   attachmentUrl(id: number, preview = false) { return this.baseUrl + '/attachments/' + id + (preview ? '?preview=1' : ''); }
   async download(id: number): Promise<Blob> {
@@ -73,5 +79,5 @@ export class ApiClient {
     if (!response.ok) throw new ApiError('Download failed', response.status);
     return response.blob();
   }
-  deleteAttachment(id: number) { return this.request<void>('/attachments/' + id, { method: 'DELETE' }); }
+  deleteAttachment(id: number) { return this.changeIssueData<void>('/attachments/' + id, { method: 'DELETE' }); }
 }

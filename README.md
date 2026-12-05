@@ -6,7 +6,7 @@ For architecture, data models, API contracts, authentication details, testing st
 
 ## What’s included
 
-- Projects and issues with keys such as `WEB-123`.
+- Projects and issues with keys such as `WEB-123`. The sidebar lists projects you’ve changed most recently first, followed by untouched projects alphabetically.
 - Global issue types: **Bug, Issue, Task, Sub-Task, Story**. Only Sub-Tasks have a parent, and a parent is required. Parent details list direct sub-tasks with bulk creation, inline status changes, links to edit, and deletion.
 - Undirected issue links, including across projects, visible from either issue.
 - Markdown comments on issues; paste images into Description, Notes, or comments to attach and embed them. Anyone can add or delete a comment; only its author can edit it.

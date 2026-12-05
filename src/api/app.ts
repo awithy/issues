@@ -91,16 +91,19 @@ export function createApp(options: { pool: pg.Pool; users: User[]; publicOrigin?
     res.clearCookie(cookieName, cookieOptions); res.sendStatus(204);
   });
   router.get('/issue-types', (_req, res) => res.json(ISSUE_TYPES));
-  router.get('/projects', async (_req, res) => res.json(await repo.projects()));
-  router.post('/projects', async (req, res) => { const input = projectInput.parse(req.body); res.status(201).json(await repo.createProject(input.title, input.key)); });
+  router.get('/projects', async (req, res) => {
+    const sort = z.literal('recent').optional().parse(req.query.sort);
+    res.json(await repo.projects(sort === 'recent' ? res.locals.username : undefined));
+  });
+  router.post('/projects', async (req, res) => { const input = projectInput.parse(req.body); res.status(201).json(await repo.createProject(input.title, input.key, res.locals.username)); });
   router.get('/projects/:id', async (req, res) => res.json(await repo.project(id.parse(req.params.id))));
-  router.patch('/projects/:id', async (req, res) => res.json(await repo.updateProject(id.parse(req.params.id), projectPatch.parse(req.body))));
+  router.patch('/projects/:id', async (req, res) => res.json(await repo.updateProject(id.parse(req.params.id), projectPatch.parse(req.body), res.locals.username)));
   router.delete('/projects/:id', async (req, res) => { await repo.deleteProject(id.parse(req.params.id)); res.sendStatus(204); });
   router.get('/projects/:id/views', async (req, res) => res.json(await repo.views(id.parse(req.params.id))));
-  router.post('/projects/:id/views', async (req, res) => res.status(201).json(await repo.saveView(id.parse(req.params.id), viewInput.parse(req.body))));
+  router.post('/projects/:id/views', async (req, res) => res.status(201).json(await repo.saveView(id.parse(req.params.id), viewInput.parse(req.body), res.locals.username)));
   router.get('/projects/:id/views/:viewId', async (req, res) => res.json(await repo.view(id.parse(req.params.id), id.parse(req.params.viewId))));
-  router.patch('/projects/:id/views/:viewId', async (req, res) => res.json(await repo.saveView(id.parse(req.params.id), viewPatch.parse(req.body), id.parse(req.params.viewId))));
-  router.delete('/projects/:id/views/:viewId', async (req, res) => { await repo.deleteView(id.parse(req.params.id), id.parse(req.params.viewId)); res.sendStatus(204); });
+  router.patch('/projects/:id/views/:viewId', async (req, res) => res.json(await repo.saveView(id.parse(req.params.id), viewPatch.parse(req.body), res.locals.username, id.parse(req.params.viewId))));
+  router.delete('/projects/:id/views/:viewId', async (req, res) => { await repo.deleteView(id.parse(req.params.id), id.parse(req.params.viewId), res.locals.username); res.sendStatus(204); });
   router.get('/projects/:id/labels', async (req, res) => res.json(await repo.projectLabels(id.parse(req.params.id))));
   router.get('/projects/:id/issues', async (req, res) => {
     const { page, pageSize, ...filters } = z.object({
@@ -114,30 +117,30 @@ export function createApp(options: { pool: pg.Pool; users: User[]; publicOrigin?
     const projectId = id.parse(req.params.id);
     res.json(pageSize === undefined ? await repo.issues(projectId, filters) : await repo.issues(projectId, filters, { page, pageSize }));
   });
-  router.post('/projects/:id/issues', async (req, res) => res.status(201).json(await repo.createIssue(id.parse(req.params.id), issueCreateInput.parse(req.body))));
+  router.post('/projects/:id/issues', async (req, res) => res.status(201).json(await repo.createIssue(id.parse(req.params.id), issueCreateInput.parse(req.body), res.locals.username)));
   router.get('/issues/:ref', async (req, res) => res.json(await repo.issue(issueRef(req.params.ref))));
   router.get('/issues/:ref/sub-tasks', async (req, res) => res.json(await repo.subTasks(issueRef(req.params.ref))));
-  router.patch('/issues/:ref', async (req, res) => res.json(await repo.updateIssue(issueRef(req.params.ref), issueInput.partial().extend({ updatedAt: timestamp.optional() }).refine(nonempty, 'Provide a field to update').parse(req.body))));
+  router.patch('/issues/:ref', async (req, res) => res.json(await repo.updateIssue(issueRef(req.params.ref), issueInput.partial().extend({ updatedAt: timestamp.optional() }).refine(nonempty, 'Provide a field to update').parse(req.body), res.locals.username)));
   router.post('/issues/:ref/priority', async (req, res) => {
     const { delta } = z.object({ delta: z.union([z.literal(-1), z.literal(1)]) }).strict().parse(req.body);
-    res.json(await repo.adjustIssuePriority(issueRef(req.params.ref), delta));
+    res.json(await repo.adjustIssuePriority(issueRef(req.params.ref), delta, res.locals.username));
   });
   router.post('/issues/:ref/move', async (req, res) => {
     const { statusId, beforeIssueId } = z.object({ statusId: id, beforeIssueId: id.optional() }).strict().parse(req.body);
-    res.json(await repo.moveIssue(issueRef(req.params.ref), statusId, beforeIssueId));
+    res.json(await repo.moveIssue(issueRef(req.params.ref), statusId, res.locals.username, beforeIssueId));
   });
-  router.delete('/issues/:ref', async (req, res) => { await repo.deleteIssue(issueRef(req.params.ref)); res.sendStatus(204); });
-  router.put('/issues/:ref/links/:other', async (req, res) => { await repo.linkIssue(issueRef(req.params.ref), issueRef(req.params.other)); res.sendStatus(204); });
-  router.delete('/issues/:ref/links/:other', async (req, res) => { await repo.unlinkIssue(issueRef(req.params.ref), issueRef(req.params.other)); res.sendStatus(204); });
+  router.delete('/issues/:ref', async (req, res) => { await repo.deleteIssue(issueRef(req.params.ref), res.locals.username); res.sendStatus(204); });
+  router.put('/issues/:ref/links/:other', async (req, res) => { await repo.changeLink(issueRef(req.params.ref), issueRef(req.params.other), res.locals.username, true); res.sendStatus(204); });
+  router.delete('/issues/:ref/links/:other', async (req, res) => { await repo.changeLink(issueRef(req.params.ref), issueRef(req.params.other), res.locals.username, false); res.sendStatus(204); });
   router.get('/issues/:ref/comments', async (req, res) => res.json(await repo.comments(issueRef(req.params.ref))));
   router.post('/issues/:ref/comments', async (req, res) => res.status(201).json(await repo.addComment(issueRef(req.params.ref), res.locals.username, commentInput.parse(req.body).body)));
   router.patch('/comments/:id', async (req, res) => res.json(await repo.updateComment(id.parse(req.params.id), res.locals.username, commentInput.parse(req.body).body)));
-  router.delete('/comments/:id', async (req, res) => { await repo.deleteComment(id.parse(req.params.id)); res.sendStatus(204); });
+  router.delete('/comments/:id', async (req, res) => { await repo.deleteComment(id.parse(req.params.id), res.locals.username); res.sendStatus(204); });
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 0 } });
   router.post('/issues/:ref/attachments', upload.single('file'), async (req, res) => {
     if (!req.file) throw new HttpError(400, 'Attach a file using the file field');
     const uploadKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9:_-]+$/).optional().parse(req.get('Idempotency-Key'));
-    res.status(201).json(await repo.upload(issueRef(req.params.ref), req.file, uploadKey));
+    res.status(201).json(await repo.upload(issueRef(req.params.ref), req.file, res.locals.username, uploadKey));
   });
   router.get('/attachments/:id', async (req, res) => {
     const attachment = await repo.attachment(id.parse(req.params.id));
@@ -146,7 +149,7 @@ export function createApp(options: { pool: pg.Pool; users: User[]; publicOrigin?
     if (imageType) res.set('Content-Disposition', res.get('Content-Disposition')!.replace(/^attachment/, 'inline'));
     res.set('Cache-Control', 'no-store').send(attachment.data);
   });
-  router.delete('/attachments/:id', async (req, res) => { await repo.deleteAttachment(id.parse(req.params.id)); res.sendStatus(204); });
+  router.delete('/attachments/:id', async (req, res) => { await repo.deleteAttachment(id.parse(req.params.id), res.locals.username); res.sendStatus(204); });
   router.use((_req, _res, next) => next(new HttpError(404, 'API endpoint not found')));
   app.use('/api', router);
   const webDir = options.webDir ?? resolve('dist/web');

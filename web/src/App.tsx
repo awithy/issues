@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiClient, ApiError } from '../../src/shared/client';
 import { DEFAULT_STATUSES, ISSUE_PAGE_SIZES, type IssuePageSize, type IssueSort, type IssueSortColumn, type Issue, type Project, type ProjectView, type ViewInput } from '../../src/shared/types';
 import { ErrorNotice, Modal, message } from './ui';
@@ -22,7 +22,9 @@ function readRoute() {
 function projectPath(projectId: number, viewId?: number, issue?: string, board = false) { return '/projects/' + projectId + (viewId ? '/views/' + viewId : '') + (board ? '/board' : '') + (issue ? '/issues/' + issue : ''); }
 function navigate(projectId?: number, issue?: string, viewId?: number, board = false) { location.hash = projectId ? projectPath(projectId, viewId, issue, board) : ''; }
 export function App() {
-  const api = useMemo(() => new ApiClient(), []);
+  const [projectRevision, setProjectRevision] = useState(0);
+  const api = useMemo(() => new ApiClient('/api', undefined, undefined, () => setProjectRevision(r => r + 1)), []);
+  const projectRequest = useRef(0);
   const [username, setUsername] = useState<string>();
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState('');
@@ -105,14 +107,19 @@ export function App() {
       .finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
   }, [api]);
-  async function refreshProjects() { const list = await api.projects(); setProjects(list); return list; }
+  const refreshProjects = useCallback(async () => {
+    const request = ++projectRequest.current;
+    const list = await api.projects('recent');
+    if (request === projectRequest.current) setProjects(list);
+    return list;
+  }, [api]);
   useEffect(() => {
     if (!username) return;
     let active = true; setProjectsLoading(true);
-    api.projects().then(list => { if (!active) return; setProjects(list); if (!readRoute().projectId && list.length) navigate(list[0].projectId); })
+    refreshProjects().then(list => { if (active && !readRoute().projectId && list.length) navigate(list[0].projectId); })
       .catch(error => { if (active) setError(message(error)); }).finally(() => { if (active) setProjectsLoading(false); });
-    return () => { active = false; };
-  }, [api, username]);
+    return () => { active = false; ++projectRequest.current; };
+  }, [username, refreshProjects, projectRevision]);
   useEffect(() => { setSearch(''); setStatusFilter(''); setLabelFilters([]); setPage(1); setSettings(false); setViewEditor(undefined); }, [route.projectId, route.viewId]);
   useEffect(() => {
     if (!username || !project || viewMissing) { setIssues([]); setTotal(0); setComplete(0); return; }

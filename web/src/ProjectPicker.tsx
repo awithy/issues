@@ -14,7 +14,8 @@ export function ProjectPicker({ projects, onSelect, onClose }: {
   const searchRef = useRef<HTMLInputElement>(null);
   const activeOption = useRef<HTMLLIElement>(null);
   const query = search.trim().toLowerCase();
-  const matches = projects.filter(project => project.title.toLowerCase().includes(query) || project.key.toLowerCase().includes(query) || String(project.projectId) === query);
+  const matches = projects.filter(project => project.title.toLowerCase().includes(query) || project.key.toLowerCase().includes(query) || String(project.projectId) === query)
+    .sort((a, b) => a.projectId - b.projectId);
   const exactIndex = matches.findIndex(project => project.key.toLowerCase() === query || String(project.projectId) === query);
   if (exactIndex > 0) matches.unshift(matches.splice(exactIndex, 1)[0]);
   const activeIndex = Math.min(index, matches.length - 1);

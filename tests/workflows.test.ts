@@ -85,6 +85,30 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     await assert.rejects(api.createIssue(project.projectId, { title: ' ' }), failure(400));
     await assert.rejects(api.issue('WEB-99999'), failure(404));
   });
+  await t.test('recent project order is personal, with untouched projects sorted by title', async () => {
+    const zulu = await bob.createProject('Zulu', 'ZREC');
+    const bravo = await bob.createProject('bravo', 'BREC');
+    const alpha = await bob.createProject('Alpha', 'AREC');
+    const order = async (client: ApiClient) => (await client.projects('recent')).map(p => p.key);
+
+    assert.deepEqual(await order(api), ['WEB', 'AREC', 'BREC', 'ZREC']);
+    await api.project(zulu.projectId);
+    await api.issues(zulu.projectId);
+    assert.deepEqual(await order(api), ['WEB', 'AREC', 'BREC', 'ZREC']);
+
+    const zuluIssue = await api.createIssue(zulu.projectId, { title: 'Imported issue', updatedAt: '2000-01-01T00:00:00Z' });
+    await api.createView(bravo.projectId, { title: 'Recent work', filters: { labels: [], statusIds: [], issueTypes: [] } });
+    assert.deepEqual(await order(api), ['BREC', 'ZREC', 'WEB', 'AREC']);
+
+    await bob.updateIssue(zuluIssue.issueKey, { title: 'Edited by Bob' });
+    assert.deepEqual(await order(bob), ['ZREC', 'AREC', 'BREC', 'WEB']);
+    assert.deepEqual(await order(api), ['BREC', 'ZREC', 'WEB', 'AREC']);
+
+    await api.addComment(zuluIssue.issueKey, 'Edited from another client');
+    assert.deepEqual(await order(api), ['ZREC', 'BREC', 'WEB', 'AREC']);
+    for (const p of [zulu, bravo, alpha]) await bob.deleteProject(p.projectId);
+    assert.deepEqual(await order(api), ['WEB']);
+  });
   await t.test('paginated lists: page sizes, ordering, matching counts, filters, and clamping', async () => {
     const p = await api.createProject('Pagination', 'PAGE');
     const backlog = p.issueStatuses.find(s => s.title === 'backlog')!.statusId;

@@ -103,6 +103,14 @@ Keys contain 1–12 letters or digits and start with a letter. Project creation 
 
 Keeping the key immutable means renaming a project does not invalidate its issue references. A deleted project’s key is not reserved forever: a new project may reuse it, with its own sequence starting at 1.
 
+#### Recent project activity
+
+The sidebar sorts the entire project list by the signed-in user's last change, newest first. Projects with no recorded change by that user come last, sorted case-insensitively by title, then by project key (also the tie-breakers for equal timestamps).
+
+The API upserts a single `project_activity` row per project and username in the same transaction as writes made through the web or CLI. This includes project creation and settings, saved views, issues, comments, attachments, and link changes (both projects for a cross-project link). Reads, failed mutations, and idempotent retries that make no write do not count. The activity timestamp reflects when the change was made, not an issue's potentially imported timestamps. Activity isn't backfilled; deleting a project removes its activity rows.
+
+The web app fetches the personal order on load and refreshes it after successful writes without switching the active project. The default API list, CLI project list, and keyboard project picker keep their existing project-ID order.
+
 ### IssueStatus
 
 | Field | Storage / behavior |
@@ -342,7 +350,7 @@ The API is rooted at `/api`. Request and response bodies are JSON except attachm
 | POST | `/auth/logout` | Revoke the current session. |
 | GET | `/auth/me` | Return the current username. |
 | GET | `/issue-types` | List the global issue types. |
-| GET | `/projects` | List projects, their ordered statuses, and saved views. |
+| GET | `/projects` | List projects, their ordered statuses, and saved views. Optional `sort=recent` orders by the signed-in user's latest change. |
 | POST | `/projects` | Create a project and default statuses. |
 | GET | `/projects/:id` | Read a project. |
 | PATCH | `/projects/:id` | Update title and/or replace status configuration. |

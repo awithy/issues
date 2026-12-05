@@ -22,20 +22,33 @@ function issueWhere(ref: string | number) {
 }
 export class Repository {
   constructor(public pool: pg.Pool) {}
-  async projects() { return (await this.pool.query<Project>(projectSelect + ' ORDER BY p.project_id')).rows; }
+  async projects(recentFor?: string) {
+    if (recentFor === undefined) return (await this.pool.query<Project>(projectSelect + ' ORDER BY p.project_id')).rows;
+    return (await this.pool.query<Project>(projectSelect + `
+      LEFT JOIN project_activity a ON a.project_id=p.project_id AND a.username=$1
+      ORDER BY a.changed_at DESC NULLS LAST, lower(p.title), p.key`, [recentFor])).rows;
+  }
+  private async recordProjectChange(db: pg.PoolClient, username: string, ...projectIds: number[]) {
+    await db.query(`
+      INSERT INTO project_activity(project_id,username,changed_at)
+      SELECT DISTINCT project_id, $1::text, statement_timestamp() FROM unnest($2::int[]) AS p(project_id) ORDER BY project_id
+      ON CONFLICT (project_id,username) DO UPDATE
+        SET changed_at=GREATEST(project_activity.changed_at, excluded.changed_at)`, [username, projectIds]);
+  }
   async project(id: number, db: Db = this.pool) {
     const row = (await db.query<Project>(projectSelect + ' WHERE p.project_id=$1', [id])).rows[0];
     if (!row) throw new HttpError(404, 'Project not found'); return row;
   }
-  async createProject(title: string, key: string) {
+  async createProject(title: string, key: string, username: string) {
     return transaction(this.pool, async db => {
       const { rows: [row] } = await db.query<{ project_id: number }>('INSERT INTO projects(title, key) VALUES ($1,$2) RETURNING project_id', [title, key]);
       const id = row!.project_id;
       for (const [position, status] of DEFAULT_STATUSES.entries()) await db.query('INSERT INTO issue_statuses(project_id,title,is_complete,position) VALUES ($1,$2,$3,$4)', [id, status.title, status.isComplete, position]);
+      await this.recordProjectChange(db, username, id);
       return this.project(id, db);
     });
   }
-  async updateProject(id: number, input: { title?: string; issueStatuses?: StatusInput[] }) {
+  async updateProject(id: number, input: { title?: string; issueStatuses?: StatusInput[] }, username: string) {
     return transaction(this.pool, async db => {
       await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR UPDATE', [id]);
       const project = await this.project(id, db);
@@ -53,6 +66,7 @@ export class Repository {
           else await db.query('INSERT INTO issue_statuses(project_id,title,is_complete,position) VALUES ($1,$2,$3,$4)', [id, status.title, status.isComplete, position]);
         }
       }
+      await this.recordProjectChange(db, username, id);
       return this.project(id, db);
     });
   }
@@ -65,7 +79,7 @@ export class Repository {
     const row = (await db.query<ProjectView>('SELECT ' + viewColumns + ' FROM project_views WHERE project_id=$1 AND view_id=$2', [projectId, viewId])).rows[0];
     if (!row) throw new HttpError(404, 'View not found'); return row;
   }
-  async saveView(projectId: number, input: Partial<ViewInput>, viewId?: number) {
+  async saveView(projectId: number, input: Partial<ViewInput>, username: string, viewId?: number) {
     return transaction(this.pool, async db => {
       await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR UPDATE', [projectId]);
       const project = await this.project(projectId, db);
@@ -74,13 +88,20 @@ export class Repository {
       const filters = input.filters ?? current!.filters;
       if (filters.statusIds.some(id => !project.issueStatuses.some(s => s.statusId === id))) throw new HttpError(400, 'Status does not belong to this project');
       const values = [projectId, title, JSON.stringify(filters)];
-      if (viewId === undefined) return (await db.query<ProjectView>('INSERT INTO project_views(project_id,title,filters) VALUES ($1,$2,$3) RETURNING ' + viewColumns, values)).rows[0]!;
-      return (await db.query<ProjectView>('UPDATE project_views SET title=$2,filters=$3 WHERE project_id=$1 AND view_id=$4 RETURNING ' + viewColumns, [...values, viewId])).rows[0]!;
+      const { rows: [view] } = viewId === undefined
+        ? await db.query<ProjectView>('INSERT INTO project_views(project_id,title,filters) VALUES ($1,$2,$3) RETURNING ' + viewColumns, values)
+        : await db.query<ProjectView>('UPDATE project_views SET title=$2,filters=$3 WHERE project_id=$1 AND view_id=$4 RETURNING ' + viewColumns, [...values, viewId]);
+      if (!view) throw new HttpError(404, 'View not found');
+      await this.recordProjectChange(db, username, projectId);
+      return view;
     });
   }
-  async deleteView(projectId: number, viewId: number) {
-    const result = await this.pool.query('DELETE FROM project_views WHERE project_id=$1 AND view_id=$2', [projectId, viewId]);
-    if (!result.rowCount) throw new HttpError(404, 'View not found');
+  async deleteView(projectId: number, viewId: number, username: string) {
+    await transaction(this.pool, async db => {
+      const result = await db.query('DELETE FROM project_views WHERE project_id=$1 AND view_id=$2', [projectId, viewId]);
+      if (!result.rowCount) throw new HttpError(404, 'View not found');
+      await this.recordProjectChange(db, username, projectId);
+    });
   }
   async projectLabels(projectId: number) {
     const { rows: [row] } = await this.pool.query<{ labels: string[] }>(`
@@ -163,7 +184,7 @@ export class Repository {
     // Parents can span projects; serialize graph edits so concurrent edits cannot create cycles.
     await db.query("SELECT pg_advisory_xact_lock(hashtext(current_schema() || '.issue_parents'))");
   }
-  async createIssue(projectId: number, input: CreateIssueInput) {
+  async createIssue(projectId: number, input: CreateIssueInput, username: string) {
     return transaction(this.pool, async db => {
       if (input.parentIssueId != null) await this.lockParents(db);
       // Both paths lock the project; explicit numbers advance the counter but never lower it.
@@ -181,10 +202,11 @@ export class Repository {
       const parentIssueId = input.parentIssueId ?? null;
       await this.validateParent(db, issueType, parentIssueId);
       const { rows: [row] } = await db.query<{ issue_id: number }>('INSERT INTO issues(project_id,issue_number,title,description,notes,status_id,labels,assignee,issue_type,parent_issue_id,created_at,updated_at,resolution_date,priority,blocked) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz,now()),COALESCE($12::timestamptz,$11::timestamptz,now()),$13,$14,$15) RETURNING issue_id', [projectId, counter.issue_number, input.title, input.description ?? '', input.notes ?? '', statusId, input.labels ?? [], input.assignee ?? '', issueType, parentIssueId, input.createdAt ?? null, input.updatedAt ?? null, input.resolutionDate ?? null, input.priority ?? 0, input.blocked ?? false]);
+      await this.recordProjectChange(db, username, projectId);
       return this.issue(row!.issue_id, db);
     });
   }
-  async updateIssue(ref: string | number, input: UpdateIssueInput) {
+  async updateIssue(ref: string | number, input: UpdateIssueInput, username: string) {
     return transaction(this.pool, async db => {
       if (input.parentIssueId !== undefined) await this.lockParents(db);
       const initial = await this.issue(ref, db);
@@ -209,10 +231,11 @@ export class Repository {
       const sets = Object.entries(input).map(([key, value]) => { values.push(value); return columns[key] + '=$' + values.length; });
       if (input.updatedAt === undefined) sets.push('updated_at=now()');
       await db.query('UPDATE issues SET ' + sets.join(',') + ' WHERE issue_id=$1', values);
+      await this.recordProjectChange(db, username, current.projectId);
       return this.issue(current.issueId, db);
     });
   }
-  async adjustIssuePriority(ref: string | number, delta: -1 | 1) {
+  async adjustIssuePriority(ref: string | number, delta: -1 | 1, username: string) {
     return transaction(this.pool, async db => {
       const initial = await this.issue(ref, db);
       await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR UPDATE', [initial.projectId]);
@@ -245,10 +268,11 @@ export class Repository {
         'UPDATE issues SET priority=CASE WHEN issue_id=$1 THEN $2::integer ELSE priority-$3::integer END, updated_at=now() WHERE issue_id=ANY($4::integer[])',
         [current.issueId, priority, delta, affected],
       );
+      await this.recordProjectChange(db, username, current.projectId);
       return this.issue(current.issueId, db);
     });
   }
-  async moveIssue(ref: string | number, statusId: number, beforeIssueId?: number) {
+  async moveIssue(ref: string | number, statusId: number, username: string, beforeIssueId?: number) {
     return transaction(this.pool, async db => {
       const initial = await this.issue(ref, db);
       await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR UPDATE', [initial.projectId]);
@@ -277,27 +301,30 @@ export class Repository {
         [changed.map(c => c[0]), changed.map(c => c[1])],
       );
       await db.query('UPDATE issues SET status_id=$2, priority=$3, updated_at=now() WHERE issue_id=$1', [current.issueId, statusId, index]);
+      await this.recordProjectChange(db, username, current.projectId);
       return this.issue(current.issueId, db);
     });
   }
-  async deleteIssue(ref: string | number) {
-    const issue = await this.issue(ref);
-    await this.pool.query('DELETE FROM issues WHERE issue_id=$1', [issue.issueId]);
+  async deleteIssue(ref: string | number, username: string) {
+    await transaction(this.pool, async db => {
+      const issue = await this.issue(ref, db);
+      const result = await db.query('DELETE FROM issues WHERE issue_id=$1', [issue.issueId]);
+      if (result.rowCount) await this.recordProjectChange(db, username, issue.projectId);
+    });
   }
-  private async linkPair(ref: string | number, other: string | number) {
-    const [a, b] = await Promise.all([this.issue(ref), this.issue(other)]);
-    if (a.issueId === b.issueId) throw new HttpError(400, 'An issue cannot link to itself');
-    return [Math.min(a.issueId, b.issueId), Math.max(a.issueId, b.issueId)];
+  async changeLink(ref: string | number, other: string | number, username: string, link: boolean) {
+    await transaction(this.pool, async db => {
+      const a = await this.issue(ref, db);
+      const b = await this.issue(other, db);
+      if (a.issueId === b.issueId) throw new HttpError(400, 'An issue cannot link to itself');
+      const result = await db.query(link
+        ? 'INSERT INTO issue_links(issue_id_a, issue_id_b) VALUES ($1,$2) ON CONFLICT DO NOTHING'
+        : 'DELETE FROM issue_links WHERE issue_id_a=$1 AND issue_id_b=$2',
+      [Math.min(a.issueId, b.issueId), Math.max(a.issueId, b.issueId)]);
+      if (result.rowCount) await this.recordProjectChange(db, username, a.projectId, b.projectId);
+    });
   }
-  async linkIssue(ref: string | number, other: string | number) {
-    const pair = await this.linkPair(ref, other);
-    await this.pool.query('INSERT INTO issue_links(issue_id_a, issue_id_b) VALUES ($1,$2) ON CONFLICT DO NOTHING', pair);
-  }
-  async unlinkIssue(ref: string | number, other: string | number) {
-    const pair = await this.linkPair(ref, other);
-    await this.pool.query('DELETE FROM issue_links WHERE issue_id_a=$1 AND issue_id_b=$2', pair);
-  }
-  async upload(ref: string | number, file: { originalname: string; mimetype: string; buffer: Buffer }, uploadKey?: string) {
+  async upload(ref: string | number, file: { originalname: string; mimetype: string; buffer: Buffer }, username: string, uploadKey?: string) {
     return transaction(this.pool, async db => {
       const issue = await this.issue(ref, db);
       if (uploadKey) {
@@ -309,7 +336,9 @@ export class Repository {
           return attachment;
         }
       }
-      return (await db.query<Attachment>('INSERT INTO attachments(issue_id,filename,content_type,data,upload_key) VALUES ($1,$2,$3,$4,$5) RETURNING ' + attachmentColumns, [issue.issueId, file.originalname, file.mimetype, file.buffer, uploadKey ?? null])).rows[0]!;
+      const result = await db.query<Attachment>('INSERT INTO attachments(issue_id,filename,content_type,data,upload_key) VALUES ($1,$2,$3,$4,$5) RETURNING ' + attachmentColumns, [issue.issueId, file.originalname, file.mimetype, file.buffer, uploadKey ?? null]);
+      await this.recordProjectChange(db, username, issue.projectId);
+      return result.rows[0]!;
     });
   }
   async attachment(id: number) {
@@ -321,22 +350,37 @@ export class Repository {
     return (await this.pool.query<IssueComment>('SELECT ' + commentColumns + ' FROM issue_comments WHERE issue_id=$1 ORDER BY created_at, comment_id', [issue.issueId])).rows;
   }
   async addComment(ref: string | number, author: string, body: string) {
-    const issue = await this.issue(ref);
-    return (await this.pool.query<IssueComment>('INSERT INTO issue_comments(issue_id,author,body) VALUES ($1,$2,$3) RETURNING ' + commentColumns, [issue.issueId, author, body])).rows[0]!;
+    return transaction(this.pool, async db => {
+      const issue = await this.issue(ref, db);
+      const result = await db.query<IssueComment>('INSERT INTO issue_comments(issue_id,author,body) VALUES ($1,$2,$3) RETURNING ' + commentColumns, [issue.issueId, author, body]);
+      await this.recordProjectChange(db, author, issue.projectId);
+      return result.rows[0]!;
+    });
   }
   async updateComment(id: number, author: string, body: string) {
-    // Only the original author may edit; anyone may delete.
-    const row = (await this.pool.query<IssueComment>('UPDATE issue_comments SET body=$3, updated_at=now() WHERE comment_id=$1 AND author=$2 RETURNING ' + commentColumns, [id, author, body])).rows[0];
-    if (row) return row;
-    if ((await this.pool.query('SELECT 1 FROM issue_comments WHERE comment_id=$1', [id])).rowCount) throw new HttpError(403, 'Only the comment author can edit this comment');
-    throw new HttpError(404, 'Comment not found');
+    return transaction(this.pool, async db => {
+      // Only the original author may edit; anyone may delete.
+      const row = (await db.query<IssueComment>('UPDATE issue_comments SET body=$3, updated_at=now() WHERE comment_id=$1 AND author=$2 RETURNING ' + commentColumns, [id, author, body])).rows[0];
+      if (!row) {
+        if ((await db.query('SELECT 1 FROM issue_comments WHERE comment_id=$1', [id])).rowCount) throw new HttpError(403, 'Only the comment author can edit this comment');
+        throw new HttpError(404, 'Comment not found');
+      }
+      await this.recordProjectChange(db, author, (await this.issue(row.issueId, db)).projectId);
+      return row;
+    });
   }
-  async deleteComment(id: number) {
-    const result = await this.pool.query('DELETE FROM issue_comments WHERE comment_id=$1', [id]);
-    if (!result.rowCount) throw new HttpError(404, 'Comment not found');
+  async deleteComment(id: number, username: string) {
+    await transaction(this.pool, async db => {
+      const { rows: [row] } = await db.query<{ project_id: number }>('DELETE FROM issue_comments c USING issues i WHERE c.comment_id=$1 AND c.issue_id=i.issue_id RETURNING i.project_id', [id]);
+      if (!row) throw new HttpError(404, 'Comment not found');
+      await this.recordProjectChange(db, username, row.project_id);
+    });
   }
-  async deleteAttachment(id: number) {
-    const result = await this.pool.query('DELETE FROM attachments WHERE attachment_id=$1', [id]);
-    if (!result.rowCount) throw new HttpError(404, 'Attachment not found');
+  async deleteAttachment(id: number, username: string) {
+    await transaction(this.pool, async db => {
+      const { rows: [row] } = await db.query<{ project_id: number }>('DELETE FROM attachments a USING issues i WHERE a.attachment_id=$1 AND a.issue_id=i.issue_id RETURNING i.project_id', [id]);
+      if (!row) throw new HttpError(404, 'Attachment not found');
+      await this.recordProjectChange(db, username, row.project_id);
+    });
   }
 }
