@@ -71,7 +71,7 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     assert.equal(issue.issueType, 'Issue');
     assert.equal(issue.parentIssueId, null);
     assert.equal(issue.resolutionDate, null);
-    assert.equal(issue.status.title, 'backlog');
+    assert.equal(issue.status.title, 'idea');
     assert.equal((await api.issue('web-1')).notes, '## Notes\n- Discuss design');
     assert.equal((await api.issues(project.projectId))[0]!.issueId, issue.issueId);
     issue = await bob.updateIssue(issue.issueKey, { title: 'Updated issue', description: 'New **description**', notes: 'New [notes](https://example.com)', assignee: 'alice', labels: ['design'] });
@@ -87,7 +87,7 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
   });
   await t.test('paginated lists: page sizes, ordering, matching counts, filters, and clamping', async () => {
     const p = await api.createProject('Pagination', 'PAGE');
-    const backlog = p.issueStatuses[0]!.statusId;
+    const backlog = p.issueStatuses.find(s => s.title === 'backlog')!.statusId;
     const done = p.issueStatuses.find(s => s.title === 'done')!.statusId;
     await pool.query(`INSERT INTO issues(project_id,issue_number,title,status_id)
       SELECT $1,n,CASE WHEN n <= 101 THEN 'Needle ' ELSE 'Work ' END || n,
@@ -125,8 +125,8 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
   });
   await t.test('issue sorting: both directions, numeric keys, workflow statuses, and stable ties', async () => {
     const p = await api.createProject('Sorting', 'SORT');
-    const backlog = p.issueStatuses[0]!.statusId;
-    const design = p.issueStatuses[1]!.statusId;
+    const backlog = p.issueStatuses.find(s => s.title === 'backlog')!.statusId;
+    const design = p.issueStatuses.find(s => s.title === 'in design')!.statusId;
     const done = p.issueStatuses.find(s => s.title === 'done')!.statusId;
     await api.createIssue(p.projectId, { title: 'Sort A', issueNumber: 2, issueType: 'Bug', assignee: 'Zed', statusId: done });
     await api.createIssue(p.projectId, { title: 'Sort B', issueNumber: 10, issueType: 'Task', assignee: 'alice', statusId: backlog });
@@ -208,7 +208,8 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
   });
   await t.test('board moves place issues before another issue or at the end, renumbering only the destination status', async () => {
     const p = await api.createProject('Board moves', 'BOARD');
-    const [backlog, ready] = [p.issueStatuses[0]!.statusId, p.issueStatuses[2]!.statusId];
+    const backlog = p.issueStatuses.find(s => s.title === 'backlog')!.statusId;
+    const ready = p.issueStatuses.find(s => s.title === 'ready')!.statusId;
     // Ties at priority 0 sort by descending issue number: c, b, a.
     const a = await api.createIssue(p.projectId, { title: 'A', statusId: ready });
     const b = await api.createIssue(p.projectId, { title: 'B', statusId: ready });
@@ -297,13 +298,13 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
   });
   await t.test('sub-task status expansion respects other filters, counts, and saved views', async () => {
     const p = await api.createProject('Expanded sub-tasks', 'EXPAND');
-    const backlog = p.issueStatuses[0]!.statusId;
-    const design = p.issueStatuses[1]!.statusId;
+    const backlog = p.issueStatuses.find(s => s.title === 'backlog')!.statusId;
+    const design = p.issueStatuses.find(s => s.title === 'in design')!.statusId;
     const done = p.issueStatuses.find(s => s.title === 'done')!.statusId;
-    const parent = await api.createIssue(p.projectId, { title: 'Matching parent', labels: ['work'], issueType: 'Task' });
+    const parent = await api.createIssue(p.projectId, { title: 'Matching parent', labels: ['work'], issueType: 'Task', statusId: backlog });
     const child = await api.createIssue(p.projectId, { title: 'Matching child', labels: ['work'], issueType: 'Sub-Task', parentIssueId: parent.issueId, statusId: design });
     const nested = await api.createIssue(p.projectId, { title: 'Matching nested', labels: ['work'], issueType: 'Sub-Task', parentIssueId: child.issueId, statusId: done });
-    const sibling = await api.createIssue(p.projectId, { title: 'Matching sibling', labels: ['work'], issueType: 'Sub-Task', parentIssueId: parent.issueId });
+    const sibling = await api.createIssue(p.projectId, { title: 'Matching sibling', labels: ['work'], issueType: 'Sub-Task', parentIssueId: parent.issueId, statusId: backlog });
     const otherChild = await api.createIssue(p.projectId, { title: 'Other child', issueType: 'Sub-Task', parentIssueId: parent.issueId, statusId: done });
     const hidden = await api.createIssue(p.projectId, { title: 'Hidden parent', labels: ['work'], statusId: design });
     await api.createIssue(p.projectId, { title: 'Hidden child', labels: ['work'], issueType: 'Sub-Task', parentIssueId: hidden.issueId, statusId: done });
@@ -325,13 +326,13 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
   });
   await t.test('shared saved views: combined filters, pagination, editing, project scope and deletion', async () => {
     const p = await api.createProject('Saved views', 'VIEW');
-    const backlog = p.issueStatuses[0]!.statusId;
+    const backlog = p.issueStatuses.find(s => s.title === 'backlog')!.statusId;
     const done = p.issueStatuses.find(s => s.title === 'done')!.statusId;
     const labels = ['frontend', 'urgent'];
-    const bug = await api.createIssue(p.projectId, { title: 'Matching bug', labels: [...labels, 'extra'], issueType: 'Bug' });
+    const bug = await api.createIssue(p.projectId, { title: 'Matching bug', labels: [...labels, 'extra'], issueType: 'Bug', statusId: backlog });
     const task = await api.createIssue(p.projectId, { title: 'Matching task', labels, issueType: 'Task', statusId: done });
     await api.createIssue(p.projectId, { title: 'Missing label', labels: ['frontend'], issueType: 'Bug' });
-    await api.createIssue(p.projectId, { title: 'Wrong status', labels, issueType: 'Bug', statusId: p.issueStatuses[1]!.statusId });
+    await api.createIssue(p.projectId, { title: 'Wrong status', labels, issueType: 'Bug' });
     await api.createIssue(p.projectId, { title: 'Wrong type', labels, issueType: 'Story' });
     let view = await api.createView(p.projectId, { title: 'Urgent work', filters: { labels, statusIds: [backlog, done], issueTypes: ['Bug', 'Task'] } });
     view = await bob.updateView(p.projectId, view.viewId, { title: 'Urgent bugs and tasks' });
@@ -373,13 +374,9 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
   await t.test('global issue types and parent relationships, including type conversion', async () => {
     assert.deepEqual(await api.issueTypes(), ISSUE_TYPES);
     const p = await api.createProject('Issue types', 'TYPES');
-    const idea = await api.createIssue(p.projectId, { title: 'Parent', issueType: 'Idea', notes: 'Initial idea' });
-    assert.equal(idea.issueType, 'Idea');
-    assert.equal(idea.status.statusId, p.issueStatuses[0]!.statusId);
-    const parent = await api.updateIssue(idea.issueId, { issueType: 'Story' });
+    await assert.rejects(api.createIssue(p.projectId, { title: 'Old type', issueType: 'Idea' }), failure(400));
+    const parent = await api.createIssue(p.projectId, { title: 'Parent', issueType: 'Story' });
     assert.equal(parent.issueType, 'Story');
-    assert.equal(parent.issueKey, idea.issueKey);
-    assert.equal(parent.notes, idea.notes);
     let child = await api.createIssue(p.projectId, { title: 'Child', issueType: 'Sub-Task', parentIssueId: parent.issueId });
     assert.equal((await api.issue(child.issueKey)).parentIssueId, parent.issueId);
     assert.equal((await api.issues(p.projectId)).find(i => i.issueId === child.issueId)!.issueType, 'Sub-Task');
@@ -416,7 +413,7 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     });
     const later = await create('Later priority', 5);
     const first = await create('First priority', 1);
-    const done = await create('Completed child', -10, p.issueStatuses[4]!.statusId);
+    const done = await create('Completed child', -10, p.issueStatuses.find(s => s.title === 'done')!.statusId);
     const external = await api.createIssue(other.projectId, { title: 'External child', issueType: 'Sub-Task', parentIssueId: parent.issueId });
     await api.createIssue(p.projectId, { title: 'Not a child' });
     await api.createIssue(p.projectId, { title: 'Grandchild', issueType: 'Sub-Task', parentIssueId: first.issueId });
@@ -460,7 +457,7 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     await api.deleteProject(p.projectId);
   });
   await t.test('any-to-any status transitions and project-scoped status validation', async () => {
-    for (const name of ['archived', 'design', 'done', 'backlog']) {
+    for (const name of ['archived', 'backlog', 'in design', 'done', 'idea']) {
       const status = project.issueStatuses.find(s => s.title === name)!;
       issue = await api.updateIssue(issue.issueId, { statusId: status.statusId });
       assert.equal(issue.status.title, name);
@@ -474,15 +471,16 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     await assert.rejects(api.updateProject(project.projectId, { title: 'Should roll back', issueStatuses: project.issueStatuses.slice(1) }), failure(409));
     assert.equal((await api.project(project.projectId)).title, 'Web platform');
     const statuses = project.issueStatuses.map(s => ({ ...s }));
-    statuses[1]!.title = 'design review';
+    const design = statuses.find(s => s.title === 'in design')!;
+    design.title = 'design review';
     project = await api.updateProject(project.projectId, { issueStatuses: [...statuses, { title: 'blocked', isComplete: false }] });
-    assert.equal(project.issueStatuses[1]!.title, 'design review');
+    assert.equal(project.issueStatuses.find(s => s.statusId === design.statusId)!.title, 'design review');
     const blocked = project.issueStatuses.at(-1)!;
     issue = await api.updateIssue(issue.issueId, { statusId: blocked.statusId });
     assert.equal(issue.status.title, 'blocked');
     issue = await api.updateIssue(issue.issueId, { statusId: project.issueStatuses[0]!.statusId });
     project = await api.updateProject(project.projectId, { issueStatuses: project.issueStatuses.slice(0, -1) });
-    assert.equal(project.issueStatuses.length, 6);
+    assert.equal(project.issueStatuses.length, DEFAULT_STATUSES.length);
   });
   await t.test('upload/download binary blobs; attachment deletion is permanent and authenticated', async () => {
     const attachment = await api.upload(issue.issueId, new Blob([binary]), 'binary.dat');
@@ -604,7 +602,7 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     await assert.rejects(api.updateIssue(imported.issueId, { updatedAt: 'yesterday' }), failure(400));
     const resolved = await api.updateIssue(imported.issueId, { resolutionDate: updatedAt });
     assert.equal(resolved.resolutionDate, imported.updatedAt);
-    assert.equal(resolved.status.title, 'backlog'); // Resolution dates do not change status.
+    assert.equal(resolved.status.title, 'idea'); // Resolution dates do not change status.
     assert.equal((await api.updateIssue(imported.issueId, { resolutionDate: null })).resolutionDate, null);
     await api.deleteProject(p.projectId);
   });
@@ -682,7 +680,7 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
       const statusesFile = join(temp, 'statuses.json');
       await writeFile(statusesFile, JSON.stringify([...p.issueStatuses, { title: 'blocked', isComplete: false }]));
       await cli('project', 'statuses', 'CLI', '--file', statusesFile);
-      assert.equal((await api.project(p.projectId)).issueStatuses.length, 7);
+      assert.equal((await api.project(p.projectId)).issueStatuses.length, DEFAULT_STATUSES.length + 1);
       const path = join(temp, 'binary.dat'); await writeFile(path, binary);
       const attachment = JSON.parse(await cli('--json', 'attachment', 'upload', 'CLI-1', path));
       const output = join(temp, 'download.dat'); await cli('attachment', 'download', String(attachment.attachmentId), output);

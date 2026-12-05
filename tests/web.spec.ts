@@ -38,15 +38,16 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   const quick = page.getByRole('dialog', { name: 'Create issue' });
   const description = '# Goal\nA **simple** landing page.';
   await quick.getByRole('textbox', { name: 'Title', exact: true }).fill('Build a landing page');
-  await expect(quick.getByLabel('Issue type').locator('option')).toHaveText(['Bug', 'Issue', 'Task', 'Sub-Task', 'Story', 'Idea']);
+  await expect(quick.getByLabel('Issue type').locator('option')).toHaveText(['Bug', 'Issue', 'Task', 'Sub-Task', 'Story']);
   await expect(quick.getByLabel('Issue type')).toHaveValue('Issue');
-  await quick.getByLabel('Issue type').selectOption('Idea');
+  await quick.getByLabel('Issue type').selectOption('Story');
   await quick.getByLabel('Description (optional)', { exact: true }).fill(description);
   await page.keyboard.press('Tab');
   await expect(quick.getByRole('button', { name: 'More options' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Build a landing page');
-  await expect(page.getByLabel('Issue type', { exact: true })).toHaveValue('Idea');
+  await expect(page.getByLabel('Issue type', { exact: true })).toHaveValue('Story');
+  await expect(page.getByRole('combobox', { name: 'Status', exact: true }).locator('option:checked')).toHaveText('idea');
   await expect(page.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue(description);
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('0');
   await page.getByLabel('Priority', { exact: true }).fill('7');
@@ -58,7 +59,8 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await expect(page).toHaveURL(listUrl);
   await expect(page.getByRole('status').getByText('Created WEB-1')).toBeVisible();
   await page.getByRole('link', { name: 'WEB-1', exact: true }).click();
-  await expect(page.getByLabel('Issue type', { exact: true })).toHaveValue('Idea');
+  await expect(page.getByLabel('Issue type', { exact: true })).toHaveValue('Story');
+  await expect(page.getByRole('combobox', { name: 'Status', exact: true }).locator('option:checked')).toHaveText('idea');
   await page.getByRole('button', { name: 'Preview Description', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Goal', exact: true })).toBeVisible();
   await expect(page.locator('.markdown')).toHaveCSS('background-color', 'rgb(23, 28, 39)');
@@ -103,8 +105,8 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByLabel('Status of WEB-1').selectOption({ label: 'archived' });
   await expect(page.getByLabel('Status of WEB-1')).toBeEnabled();
   await expect(page.getByLabel('Status of WEB-1').locator('option:checked')).toHaveText('archived');
-  await page.getByLabel('Status of WEB-1').selectOption({ label: 'design' });
-  await expect(page.getByLabel('Status of WEB-1').locator('option:checked')).toHaveText('design');
+  await page.getByLabel('Status of WEB-1').selectOption({ label: 'in design' });
+  await expect(page.getByLabel('Status of WEB-1').locator('option:checked')).toHaveText('in design');
   await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('background-color', 'rgb(36, 50, 82)');
   await page.getByRole('textbox', { name: 'Search issues' }).fill('does not exist');
   await expect(page.getByRole('heading', { name: 'No matching issues' })).toBeVisible();
@@ -132,10 +134,10 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByRole('button', { name: 'Project settings', exact: true }).click();
   await page.getByRole('textbox', { name: 'Project title', exact: true }).fill('Web platform');
   await page.getByRole('button', { name: '+ Add status' }).click();
-  await page.getByRole('textbox', { name: 'Status 7 name', exact: true }).fill('blocked');
+  await page.getByRole('textbox', { name: 'Status 8 name', exact: true }).fill('blocked');
   await page.getByRole('button', { name: 'Save settings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Web platform', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Filter by status').locator('option')).toContainText(['All statuses', 'backlog', 'design', 'ready', 'in progress', 'done', 'archived', 'blocked']);
+  await expect(page.getByLabel('Filter by status').locator('option')).toContainText(['All statuses', 'idea', 'backlog', 'in design', 'ready', 'in progress', 'done', 'archived', 'blocked']);
   await page.getByRole('link', { name: 'Build a landing page', exact: true }).click();
   await page.getByRole('button', { name: 'Delete issue', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Build a landing page', exact: true })).toHaveCount(0);
@@ -247,16 +249,16 @@ test('issue row bulk-adds sub-tasks with a design status and supports a single n
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect(await (await page.request.get(endpoint)).json()).toHaveLength(1);
 
-  // Both the stock workflow and customized "In Design" workflows choose the design status.
-  for (const statusTitle of ['design', 'In Design']) {
-    if (statusTitle === 'In Design') {
+  // Both the stock workflow and older workflows choose the design status.
+  for (const statusTitle of ['in design', 'design']) {
+    if (statusTitle === 'design') {
       const response = await page.request.patch(url + '/api/projects/' + project.projectId, { data: {
-        issueStatuses: project.issueStatuses.map(status => ({ statusId: status.statusId, title: status.title === 'design' ? statusTitle : status.title, isComplete: status.isComplete })),
+        issueStatuses: project.issueStatuses.map(status => ({ statusId: status.statusId, title: status.title === 'in design' ? statusTitle : status.title, isComplete: status.isComplete })),
       } });
       expect(response.ok()).toBeTruthy();
       await page.reload();
     }
-    await page.getByLabel('Filter by status').selectOption({ label: 'backlog' });
+    await page.getByLabel('Filter by status').selectOption({ label: 'idea' });
     await addButton.click();
     await expect(dialog.getByLabel('Sub-task status').locator('option:checked')).toHaveText(statusTitle);
     await dialog.getByRole('textbox', { name: 'Sub-task titles' }).fill(`  ${statusTitle} layout  \n\n  \n${statusTitle} component\n`);
@@ -265,7 +267,7 @@ test('issue row bulk-adds sub-tasks with a design status and supports a single n
     for (const title of [statusTitle + ' layout', statusTitle + ' component']) {
       const row = page.locator('.issues-table tbody tr').filter({ has: page.getByRole('link', { name: title, exact: true }) });
       await expect(row).toBeVisible();
-      // Newly created design children stay visible under the filtered backlog parent.
+      // Newly created design children stay visible under the filtered parent.
       await expect(row.locator('td').nth(0)).toHaveCSS('padding-inline-start', '42px');
       await expect(row.locator('select option:checked')).toHaveText(statusTitle);
     }
@@ -275,9 +277,9 @@ test('issue row bulk-adds sub-tasks with a design status and supports a single n
   for (const child of issues.filter(issue => issue.issueId !== parent.issueId)) {
     expect(child.issueType).toBe('Sub-Task');
     expect(child.parentIssueId).toBe(parent.issueId);
-    expect(child.status.statusId).toBe(project.issueStatuses[1]!.statusId);
+    expect(child.status.statusId).toBe(project.issueStatuses.find(s => s.title === 'in design')!.statusId);
   }
-  const child = issues.find(issue => issue.title === 'In Design layout')!;
+  const child = issues.find(issue => issue.title === 'design layout')!;
   await page.getByRole('button', { name: 'Add sub-tasks to ' + child.issueKey, exact: true }).click();
   await dialog.getByRole('textbox', { name: 'Sub-task titles' }).fill('Nested sub-task');
   await dialog.getByRole('button', { name: 'Create 1 sub-task', exact: true }).click();
@@ -316,8 +318,9 @@ test('parent details show and manage sub-tasks across statuses and projects', as
   const first = issues.find(i => i.title === 'First child')!;
   const second = issues.find(i => i.title === 'Second child')!;
   expect(first.parentIssueId).toBe(parent.issueId);
-  await expect(section.getByLabel('Status of ' + first.issueKey)).toHaveValue(String(project.issueStatuses[1]!.statusId));
-  await section.getByLabel('Status of ' + first.issueKey).selectOption(String(project.issueStatuses[4]!.statusId));
+  const firstStatus = section.getByLabel('Status of ' + first.issueKey);
+  await expect(firstStatus.locator('option:checked')).toHaveText('in design');
+  await firstStatus.selectOption({ label: 'done' });
   await expect(section.getByLabel('Status of ' + first.issueKey)).toBeEnabled();
   await expect.poll(async () => (await (await page.request.get(url + '/api/issues/' + first.issueId)).json() as Issue).status.title).toBe('done');
 
@@ -338,7 +341,7 @@ test('parent details show and manage sub-tasks across statuses and projects', as
   await expect(section.getByRole('row')).toHaveCount(4);
   await expect(section.getByRole('row').filter({ hasText: 'Edited child' })).toContainText('Alice');
   await expect(section.getByRole('link', { name: 'Cross-project child', exact: true })).toHaveAttribute('href', '#/projects/' + other.projectId + '/issues/' + external.issueKey);
-  await section.getByLabel('Status of ' + external.issueKey).selectOption(String(other.issueStatuses[3]!.statusId));
+  await section.getByLabel('Status of ' + external.issueKey).selectOption({ label: 'in progress' });
   await expect(section.getByLabel('Status of ' + external.issueKey)).toBeEnabled();
   await expect.poll(async () => (await (await page.request.get(url + '/api/issues/' + external.issueId)).json() as Issue).status.title).toBe('in progress');
 
@@ -420,19 +423,19 @@ test('Sub-Tasks are grouped and indented under visible parents across statuses',
   await expect(keys).toHaveText([parentA, childA, nested, childB, unrelated, parentB, childC].map(issue => issue.issueKey));
 
   // Status filtering retains children and grandchildren in other statuses.
-  await page.getByLabel('Filter by status').selectOption({ label: 'backlog' });
+  await page.getByLabel('Filter by status').selectOption({ label: 'idea' });
   const ordered = [parentA, childA, nested, childB, unrelated, parentB, childC].map(issue => issue.issueKey);
   await expect(keys).toHaveText(ordered);
   await expect(page.getByRole('navigation', { name: 'Issue pagination' })).toContainText('1–7 of 7 issues');
   await page.getByLabel('Status of ' + childA.issueKey).selectOption({ label: 'done' });
   await expect(page.getByLabel('Status of ' + childA.issueKey)).toBeEnabled();
   await page.reload();
-  await page.getByLabel('Filter by status').selectOption({ label: 'backlog' });
+  await page.getByLabel('Filter by status').selectOption({ label: 'idea' });
   await page.getByRole('button', { name: 'Sort by Key', exact: true }).click();
   await expect(keys).toHaveText(ordered);
 
   const view = await (await page.request.post(url + '/api/projects/' + project.projectId + '/views', {
-    data: { title: 'Backlog hierarchy', filters: { statusIds: [project.issueStatuses[0]!.statusId] } },
+    data: { title: 'Idea hierarchy', filters: { statusIds: [project.issueStatuses[0]!.statusId] } },
   })).json();
   await page.goto(url + '/#/projects/' + project.projectId + '/views/' + view.viewId);
   await page.reload();
@@ -483,18 +486,18 @@ test('priority orders roots and siblings within statuses while children stay und
 test('board: status columns, sub-task lanes, and dragging cards to change status and priority', async ({ page }) => {
   await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Board work', key: 'BRD' } })).json() as Project;
-  const [backlog, design] = project.issueStatuses;
+  const [idea, backlog] = project.issueStatuses;
   const endpoint = url + '/api/projects/' + project.projectId + '/issues';
   async function create(title: string, statusId: number, parent?: Issue) {
     const response = await page.request.post(endpoint, { data: { title, statusId, issueType: parent ? 'Sub-Task' : 'Task', parentIssueId: parent?.issueId } });
     expect(response.ok()).toBeTruthy();
     return await response.json() as Issue;
   }
-  const parent = await create('Parent story', backlog!.statusId);
-  const childA = await create('Child A', backlog!.statusId, parent);
-  const childB = await create('Child B', design!.statusId, parent);
-  const first = await create('First loose', backlog!.statusId);
-  const second = await create('Second loose', backlog!.statusId);
+  const parent = await create('Parent story', idea!.statusId);
+  const childA = await create('Child A', idea!.statusId, parent);
+  const childB = await create('Child B', backlog!.statusId, parent);
+  const first = await create('First loose', idea!.statusId);
+  const second = await create('Second loose', idea!.statusId);
   async function drag(card: Locator, target: Locator, edge: 'top' | 'bottom') {
     await card.scrollIntoViewIfNeeded();
     const from = (await card.boundingBox())!;
@@ -513,31 +516,31 @@ test('board: status columns, sub-task lanes, and dragging cards to change status
   await page.goto(url + '/#/projects/' + project.projectId);
   await page.getByRole('navigation', { name: 'Layout' }).getByRole('link', { name: 'Board' }).click();
   await expect(page).toHaveURL(/\/board$/);
-  await expect(page.locator('.board-column-heading')).toHaveText(['backlog3', 'design1', 'ready0', 'in progress0', 'done0', 'archived0']);
+  await expect(page.locator('.board-column-heading')).toHaveText(['idea3', 'backlog1', 'in design0', 'ready0', 'in progress0', 'done0', 'archived0']);
   const lane = page.getByRole('group', { name: 'Lane ' + parent.issueKey });
   await expect(lane).toContainText('Parent story');
   await expect(lane).toContainText('0/2 done');
-  await expect(keys('backlog in ' + parent.issueKey)).toHaveText([childA.issueKey]);
-  await expect(keys('design in ' + parent.issueKey)).toHaveText([childB.issueKey]);
+  await expect(keys('idea in ' + parent.issueKey)).toHaveText([childA.issueKey]);
+  await expect(keys('backlog in ' + parent.issueKey)).toHaveText([childB.issueKey]);
   // Equal priorities sort newest first.
-  await expect(keys('backlog in Other issues')).toHaveText([second.issueKey, first.issueKey]);
+  await expect(keys('idea in Other issues')).toHaveText([second.issueKey, first.issueKey]);
 
   // Reorder within a column, then move to another column within the same lane.
-  const loose = cell('backlog in Other issues');
+  const loose = cell('idea in Other issues');
   await drag(loose.getByRole('button', { name: first.issueKey + ' First loose' }), loose.locator('.board-card').first(), 'top');
-  await expect(keys('backlog in Other issues')).toHaveText([first.issueKey, second.issueKey]);
-  await drag(cell('backlog in ' + parent.issueKey).locator('.board-card').first(), cell('design in ' + parent.issueKey), 'bottom');
-  await expect(keys('design in ' + parent.issueKey)).toHaveText([childB.issueKey, childA.issueKey]);
-  await expect(keys('backlog in ' + parent.issueKey)).toHaveText([]);
+  await expect(keys('idea in Other issues')).toHaveText([first.issueKey, second.issueKey]);
+  await drag(cell('idea in ' + parent.issueKey).locator('.board-card').first(), cell('backlog in ' + parent.issueKey), 'bottom');
+  await expect(keys('backlog in ' + parent.issueKey)).toHaveText([childB.issueKey, childA.issueKey]);
+  await expect(keys('idea in ' + parent.issueKey)).toHaveText([]);
 
   await page.reload();
-  await expect(keys('backlog in Other issues')).toHaveText([first.issueKey, second.issueKey]);
-  await expect(keys('design in ' + parent.issueKey)).toHaveText([childB.issueKey, childA.issueKey]);
+  await expect(keys('idea in Other issues')).toHaveText([first.issueKey, second.issueKey]);
+  await expect(keys('backlog in ' + parent.issueKey)).toHaveText([childB.issueKey, childA.issueKey]);
   const moved = await (await page.request.get(url + '/api/issues/' + childA.issueKey)).json() as Issue;
-  expect(moved.status.title).toBe('design');
+  expect(moved.status.title).toBe('backlog');
 
   // Cards open details, and returning keeps the board.
-  await cell('design in ' + parent.issueKey).getByRole('link', { name: 'Child A' }).click();
+  await cell('backlog in ' + parent.issueKey).getByRole('link', { name: 'Child A' }).click();
   await expect(page).toHaveURL(new RegExp('/board/issues/' + childA.issueKey + '$'));
   await page.getByRole('button', { name: /Back to issues/ }).click();
   await expect(page).toHaveURL(/\/board$/);
@@ -550,15 +553,15 @@ test('status changes append priority from both the table and the editor', async 
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Status priorities', key: 'STATUSPRIO' } })).json() as Project;
   const endpoint = url + '/api/projects/' + project.projectId + '/issues';
   await page.request.post(endpoint, { data: { title: 'Source maximum', priority: 50 } });
-  await page.request.post(endpoint, { data: { title: 'Destination maximum', statusId: project.issueStatuses[1]!.statusId, priority: 12 } });
+  await page.request.post(endpoint, { data: { title: 'Destination maximum', statusId: project.issueStatuses.find(s => s.title === 'in design')!.statusId, priority: 12 } });
   const moving = await (await page.request.post(endpoint, { data: { title: 'Moving issue', priority: -5 } })).json() as Issue;
   await page.goto(url + '/#/projects/' + project.projectId);
-  await page.getByLabel('Status of ' + moving.issueKey).selectOption({ label: 'design' });
+  await page.getByLabel('Status of ' + moving.issueKey).selectOption({ label: 'in design' });
   const row = page.locator(`.issues-table tr[data-issue-id="${moving.issueId}"]`);
   await expect(row.locator('td').nth(4)).toHaveText('13');
   await page.getByRole('link', { name: 'Moving issue', exact: true }).click();
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('13');
-  await page.getByRole('combobox', { name: /^Status/ }).selectOption({ label: 'backlog' });
+  await page.getByRole('combobox', { name: /^Status/ }).selectOption({ label: 'idea' });
   await page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(row.locator('td').nth(4)).toHaveText('51');
   await page.getByRole('link', { name: 'Moving issue', exact: true }).click();
@@ -918,12 +921,12 @@ test('issue types appear as small accessible icons in table cells', async ({ pag
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Type icons', key: 'ICON' } })).json() as Project;
   const endpoint = url + '/api/projects/' + project.projectId + '/issues';
   const parent = await (await page.request.post(endpoint, { data: { title: 'Story work', issueType: 'Story' } })).json() as Issue;
-  for (const issueType of ['Bug', 'Issue', 'Task', 'Sub-Task', 'Idea']) {
+  for (const issueType of ['Bug', 'Issue', 'Task', 'Sub-Task']) {
     await page.request.post(endpoint, { data: { title: issueType + ' work', issueType, ...(issueType === 'Sub-Task' ? { parentIssueId: parent.issueId } : {}) } });
   }
   await page.goto(url + '/#/projects/' + project.projectId);
-  await expect(page.locator('.issues-table tbody tr')).toHaveCount(6);
-  for (const type of ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story', 'Idea']) {
+  await expect(page.locator('.issues-table tbody tr')).toHaveCount(5);
+  for (const type of ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story']) {
     const cell = page.locator('.issues-table tbody tr').filter({ hasText: type + ' work' }).locator('td').nth(1);
     const icon = cell.getByRole('img', { name: type, exact: true });
     await expect(icon).toBeVisible();
@@ -1079,8 +1082,8 @@ test('saving a status with S selects the next displayed issue before reordering 
   const endpoint = url + '/api/projects/' + project.projectId + '/issues';
   const first = await (await page.request.post(endpoint, { data: { title: 'First task', issueType: 'Task', priority: 0 } })).json() as Issue;
   const next = await (await page.request.post(endpoint, { data: { title: 'Next task', issueType: 'Task', priority: 1 } })).json() as Issue;
-  const backlog = project.issueStatuses[0]!.statusId;
-  const design = project.issueStatuses[1]!.statusId;
+  const backlog = project.issueStatuses.find(s => s.title === 'backlog')!.statusId;
+  const design = project.issueStatuses.find(s => s.title === 'in design')!.statusId;
   const view = await (await page.request.post(url + '/api/projects/' + project.projectId + '/views', {
     data: { title: 'Backlog tasks', filters: { statusIds: [backlog] } },
   })).json();
@@ -1124,7 +1127,7 @@ test('saving a status with S selects the next displayed issue before reordering 
       // With no following row, keep the current issue selected after it moves.
       await rows.last().locator('td').nth(4).click();
       await page.keyboard.press('s');
-      await picker.selectOption(String(project.issueStatuses[2]!.statusId));
+      await picker.selectOption({ label: 'ready' });
       await page.keyboard.press('Enter');
       await expect(table).toHaveAttribute('aria-busy', 'false');
       await expect(selected.locator('.issue-key')).toHaveText(first.issueKey);
@@ -1179,10 +1182,10 @@ test('clicking issue rows selects them for keyboard navigation and preserves lin
     await expect(selected).toHaveAttribute('data-issue-id', String(last.issueId));
     await expect(status).toBeFocused();
     await status.selectOption({ label: 'in progress' });
-    await expect(status).toHaveValue(String(project.issueStatuses[3]!.statusId));
+    await expect(status.locator('option:checked')).toHaveText('in progress');
     await expect(selected).toHaveAttribute('data-issue-id', String(last.issueId));
     // Reset the status for the next table context.
-    await status.selectOption({ label: 'backlog' });
+    await status.selectOption({ label: 'idea' });
     await expect(table).toHaveAttribute('aria-busy', 'false');
   }
   await page.request.delete(url + '/api/projects/' + project.projectId);
@@ -1281,9 +1284,9 @@ test('issue sorting: all sortable headers, both directions, and returning from d
   await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Sortable work', key: 'SORT' } })).json() as Project;
   const endpoint = url + '/api/projects/' + project.projectId + '/issues';
-  await page.request.post(endpoint, { data: { title: 'Sort A', issueNumber: 2, issueType: 'Bug', assignee: 'Zed', statusId: project.issueStatuses[4]!.statusId } });
+  await page.request.post(endpoint, { data: { title: 'Sort A', issueNumber: 2, issueType: 'Bug', assignee: 'Zed', statusId: project.issueStatuses.find(s => s.title === 'done')!.statusId } });
   await page.request.post(endpoint, { data: { title: 'Sort B', issueNumber: 10, issueType: 'Task', assignee: 'alice' } });
-  await page.request.post(endpoint, { data: { title: 'Sort C', issueNumber: 11, issueType: 'Bug', assignee: 'ALICE', statusId: project.issueStatuses[1]!.statusId } });
+  await page.request.post(endpoint, { data: { title: 'Sort C', issueNumber: 11, issueType: 'Bug', assignee: 'ALICE', statusId: project.issueStatuses.find(s => s.title === 'in design')!.statusId } });
   await page.request.post(endpoint, { data: { title: 'Sort D', issueNumber: 20 } });
   await page.goto(url + '/#/projects/' + project.projectId);
   const keys = page.locator('.issues-table tbody .issue-key');
@@ -1322,7 +1325,7 @@ test('clicking table labels adds removable filters across pages and saved views'
     SELECT $1,n,'Labelled work ' || n,$2,CASE WHEN n=1 THEN ARRAY['frontend','urgent'] ELSE ARRAY['frontend'] END
     FROM generate_series(1,101) n`, [project.projectId, project.issueStatuses[0]!.statusId]);
   await page.request.post(url + '/api/projects/' + project.projectId + '/issues', { data: { title: 'frontend title only', issueNumber: 102, labels: ['frontend-extra'] } });
-  const view = await (await page.request.post(url + '/api/projects/' + project.projectId + '/views', { data: { title: 'Backlog view', filters: { statusIds: [project.issueStatuses[0]!.statusId] } } })).json();
+  const view = await (await page.request.post(url + '/api/projects/' + project.projectId + '/views', { data: { title: 'Idea view', filters: { statusIds: [project.issueStatuses[0]!.statusId] } } })).json();
   const projectUrl = url + '/#/projects/' + project.projectId;
   await page.goto(projectUrl);
   const rows = page.locator('.issues-table tbody tr');
@@ -1364,7 +1367,7 @@ test('clicking table labels adds removable filters across pages and saved views'
   await expect(filters).toHaveCount(0);
   await expect(pagination).toContainText('1–100 of 102 issues');
 
-  await page.getByRole('link', { name: 'Backlog view', exact: true }).click();
+  await page.getByRole('link', { name: 'Idea view', exact: true }).click();
   await expect(pagination).toContainText('1–100 of 102 issues');
   await frontend().click();
   await expect(pagination).toContainText('1–100 of 101 issues');
@@ -1411,14 +1414,14 @@ test('saved views: sidebar, persisted filters, shared table and editing/deletion
   page.on('dialog', dialog => dialog.accept());
   await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'View project', key: 'VIEW' } })).json() as Project;
-  const backlog = project.issueStatuses[0]!.statusId;
+  const backlog = project.issueStatuses.find(s => s.title === 'backlog')!.statusId;
   const done = project.issueStatuses.find(s => s.title === 'done')!.statusId;
   const labels = ['frontend', 'urgent'];
   for (const data of [
-    { title: 'Matching bug', issueType: 'Bug', labels },
+    { title: 'Matching bug', issueType: 'Bug', labels, statusId: backlog },
     { title: 'Matching task', issueType: 'Task', labels, statusId: done },
     { title: 'Missing label', issueType: 'Bug', labels: ['frontend'] },
-    { title: 'Wrong status', issueType: 'Bug', labels, statusId: project.issueStatuses[1]!.statusId },
+    { title: 'Wrong status', issueType: 'Bug', labels },
     { title: 'Wrong type', issueType: 'Story', labels },
   ]) await page.request.post(url + '/api/projects/' + project.projectId + '/issues', { data });
   await page.goto(url + '/#/projects/' + project.projectId);
@@ -1455,7 +1458,7 @@ test('saved views: sidebar, persisted filters, shared table and editing/deletion
   await expect(page.getByRole('textbox', { name: 'Search issues', exact: true })).toHaveValue('');
   await page.getByRole('link', { name: 'Urgent work', exact: true }).click();
   await expect(rows).toHaveCount(2);
-  await page.getByLabel('Status of VIEW-1').selectOption({ label: 'design' });
+  await page.getByLabel('Status of VIEW-1').selectOption({ label: 'in design' });
   await expect(rows).toHaveCount(1);
   await page.getByRole('button', { name: 'Edit view', exact: true }).click();
   await expect(dialog.getByLabel('Labels', { exact: true })).toHaveValue('frontend, urgent');
@@ -1495,7 +1498,7 @@ test('duplicating a view copies saved filters and leaves the original independen
   await page.getByRole('button', { name: 'Duplicate view', exact: true }).click();
   await expect(dialog.getByLabel('View title', { exact: true })).toHaveValue('Copy of Urgent work');
   await expect(dialog.getByLabel('Labels', { exact: true })).toHaveValue('frontend, urgent');
-  await expect(dialog.getByRole('checkbox', { name: 'backlog', exact: true })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'idea', exact: true })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: 'done', exact: true })).not.toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: 'Bug', exact: true })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: 'Task', exact: true })).toBeChecked();

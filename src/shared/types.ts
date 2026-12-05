@@ -7,7 +7,7 @@ export interface Attachment { attachmentId: number; filename: string; contentTyp
 export interface IssueComment { commentId: number; issueId: number; author: string; body: string; createdAt: string; updatedAt: string }
 export interface LinkedIssue { issueId: number; projectId: number; issueKey: string; title: string }
 export type IssueType = string;
-export const ISSUE_TYPES = ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story', 'Idea'] as const;
+export const ISSUE_TYPES = ['Bug', 'Issue', 'Task', 'Sub-Task', 'Story'] as const;
 export interface Issue {
   issueId: number; projectId: number; issueKey: string; title: string;
   issueType: IssueType; parentIssueId: number | null;
@@ -27,7 +27,8 @@ export type IssuePageSize = typeof ISSUE_PAGE_SIZES[number];
 export interface IssuePagination { page: number; pageSize: IssuePageSize }
 export interface IssuePage extends IssuePagination { items: Issue[]; total: number; complete: number }
 export const DEFAULT_STATUSES: StatusInput[] = [
-  { title: 'backlog', isComplete: false }, { title: 'design', isComplete: false },
+  { title: 'idea', isComplete: false }, { title: 'backlog', isComplete: false },
+  { title: 'in design', isComplete: false },
   { title: 'ready', isComplete: false }, { title: 'in progress', isComplete: false },
   { title: 'done', isComplete: true }, { title: 'archived', isComplete: true },
 ];
