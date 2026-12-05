@@ -7,6 +7,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import type { Issue, IssueStatus } from '../../src/shared/types';
 import { IssueTypeIcon } from './IssueTypeIcon';
+import { Avatar, LabelChip, StatusIcon } from './issueVisuals';
 import { boardLanes, type BoardLane } from './boardLanes';
 import './issueBoard.css';
 
@@ -83,9 +84,9 @@ export function IssueBoard({ issues, loading, columns, statuses, boardRef, chang
   }}>
     {!issues.length ? <div className="empty-state"><span className="empty-icon">☷</span><h3>{loading ? 'Loading issues…' : 'No matching issues'}</h3></div> : <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={({ active }) => { setActiveId(Number(active.id)); startContainer.current = findContainer(active.id); }}
       onDragOver={dragOver} onDragEnd={dragEnd} onDragCancel={() => { setActiveId(undefined); setContainers(saved); }}>
-      <div className="board" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(180px, 1fr))` }}>
+      <div className="board" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))` }}>
         {columns.map(status => <div key={status.statusId} className="board-column-heading">
-          {status.title}<span className="count">{Object.entries(containers).filter(([key]) => statusOf(key) === status.statusId).reduce((sum, [, ids]) => sum + ids.length, 0)}</span>
+          <StatusIcon status={status} statuses={statuses} />{status.title}<span className="board-column-count">{Object.entries(containers).filter(([key]) => statusOf(key) === status.statusId).reduce((sum, [, ids]) => sum + ids.length, 0)}</span>
         </div>)}
         {lanes.map(lane => <Lane key={lane.key} lane={lane} columns={columns} statuses={statuses} containers={containers} byId={byId}
           changing={changing} issueHref={issueHref} onChangeStatus={onChangeStatus} />)}
@@ -109,13 +110,13 @@ function Lane({ lane, columns, statuses, containers, byId, changing, issueHref, 
         <a className="issue-key" href={issueHref(parent)}>{parent.issueKey}</a>
         <a className="issue-title" href={issueHref(parent)}>{parent.title}</a>
         {parent.blocked && <span className="blocked-badge">Blocked</span>}
-        <span className="muted small">{done}/{lane.issues.length} done</span>
-        <select className={'status-pill ' + (parent.status.title.toLowerCase() === 'in progress' ? 'in-progress' : parent.status.isComplete ? 'complete' : '')}
+        <span className="board-lane-progress">{done}/{lane.issues.length} done</span>
+        <span className="status-control"><StatusIcon status={parent.status} statuses={statuses} /><select className="status-select"
           aria-label={'Status of ' + parent.issueKey} value={parent.status.statusId} disabled={changing === parent.issueId}
           onChange={event => onChangeStatus(parent, Number(event.target.value))}>
           {statuses.map(s => <option key={s.statusId} value={s.statusId}>{s.title}</option>)}
-        </select>
-      </> : <strong>Other issues</strong>}
+        </select></span>
+      </> : <span className="board-lane-title">Other issues</span>}
     </div>
     {columns.map(status => {
       const id = containerId(lane.key, status.statusId);
@@ -150,8 +151,8 @@ function CardBody({ issue, href }: { issue: Issue; href: string }) {
       {issue.blocked && <span className="blocked-badge">Blocked</span>}</div>
     <a className="issue-title" href={href} draggable={false}>{issue.title}</a>
     {(issue.assignee || issue.labels.length > 0) && <div className="board-card-meta">
-      {issue.assignee && <span className="muted small">{issue.assignee}</span>}
-      {issue.labels.length > 0 && <div className="labels">{issue.labels.map((label, index) => <span className="label" key={index}>{label}</span>)}</div>}
+      {issue.assignee && <Avatar name={issue.assignee} />}
+      {issue.labels.map((label, index) => <LabelChip key={index} label={label} />)}
     </div>}
   </>;
 }

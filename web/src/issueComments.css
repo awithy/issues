@@ -1,10 +1,10 @@
-.comment-list { list-style: none; padding: 0; margin: 15px 0 0; }
+.comment-list { list-style: none; padding: 0; margin: 12px 0 0; }
 .comment { padding: 12px 0; border-top: 1px solid var(--border); }
 .comment-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 8px; }
-.comment-heading .muted { margin-left: 6px; width: auto; }
+.comment-heading .muted { margin-left: 6px; width: auto; font-size: 11px; }
 .comment-actions { display: flex; gap: 8px; margin-top: 8px; }
 .comment-heading .comment-actions { margin-top: 0; }
-.comment-actions button { font-size: 11px; padding: 6px 9px; }
-.comment .markdown { min-height: 0; padding: 12px; }
-.comment-form { margin-top: 15px; }
+.comment-actions button { font-size: 11px; padding: 4px 8px; }
+.comment .markdown { min-height: 0; padding: 10px 12px; }
+.comment-form { margin-top: 12px; }
 .comment-form button { margin-top: 8px; }

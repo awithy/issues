@@ -1,7 +1,7 @@
 .issue-label-picker { position: relative; }
 button.issue-label-chip {
   max-width: 100%;
-  min-height: 26px;
+  min-height: 22px;
   font-size: 11px;
   text-align: left;
   white-space: normal;

@@ -43,7 +43,7 @@ export function IssueComments({ api, issueId, username, onUploaded }: { api: Api
   const submitOnCtrlEnter = (submit: () => void) => (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); }
   };
-  return <section className="attachments card issue-comments" aria-labelledby="issue-comments-heading">
+  return <section className="attachments issue-comments" aria-labelledby="issue-comments-heading">
     <h3 id="issue-comments-heading">Comments <span className="count">{comments.length}</span></h3>
     <p className="muted small">Comments support Markdown and pasted images, and are saved immediately. Only the author can edit a comment; anyone can delete it.</p>
     <ErrorNotice error={error} />

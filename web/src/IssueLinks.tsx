@@ -20,7 +20,7 @@ export function IssueLinks({ api, issue, onChanged }: {
     finally { setBusy(false); }
   }
   function submit(event: FormEvent) { event.preventDefault(); void change(target.trim()); }
-  return <section className="attachments card" aria-labelledby="issue-links-heading">
+  return <section className="attachments" aria-labelledby="issue-links-heading">
     <h3 id="issue-links-heading">Linked issues <span className="count">{issue.linkedIssues.length}</span></h3>
     <p className="muted small">Links appear on both issues, including across projects. Changes are saved immediately.</p>
     <ErrorNotice error={error} />

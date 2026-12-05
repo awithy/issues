@@ -2,20 +2,34 @@
 .layout-toggle a{font-size:12px;padding:3px 10px;border-radius:5px;color:var(--muted)}
 .layout-toggle a:hover{text-decoration:none;color:var(--text)}
 .layout-toggle a[aria-current="page"]{background:var(--surface-raised);color:var(--text);box-shadow:0 1px 0 #ffffff0d inset}
-.board-wrap{overflow-x:auto;background:var(--surface-subtle)}
-.board{display:grid;gap:0 10px;padding:0 12px 12px;min-width:min-content}
-.board-column-heading{position:sticky;top:0;z-index:1;padding:14px 4px 10px;font-size:11px;font-weight:600;color:var(--muted);background:var(--surface-subtle);text-transform:capitalize}
-.board-lane-heading{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 4px 8px;border-top:1px solid var(--border);font-size:12px;min-width:0}
-.board-lane-heading .issue-title{overflow-wrap:anywhere}
-.board-lane-heading .status-pill{margin-inline-start:8px}
-.board-cell{list-style:none;margin:0;padding:6px;min-height:56px;display:flex;flex-direction:column;gap:8px;border-radius:7px;background:var(--background)}
-.board-card{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;cursor:grab;touch-action:manipulation;user-select:none;min-width:0}
+.board-wrap{overflow-x:auto;background:var(--background)}
+.board{display:grid;gap:0 8px;padding:0 20px 20px;min-width:min-content}
+.board-column-heading{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:7px;padding:14px 2px 10px;font-size:12px;font-weight:500;color:var(--muted);background:var(--background);text-transform:capitalize}
+.board-column-count{margin-left:2px;color:var(--faint);font-weight:400;font-variant-numeric:tabular-nums}
+.board-lane-heading{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:34px;margin:0 -20px;padding:0 20px;background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:13px;font-weight:500;color:var(--text);min-width:0}
+.board-lane-heading .issue-key{color:var(--muted);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
+.board-lane-heading .issue-key:hover{color:var(--text);text-decoration:none}
+.board-lane-heading .issue-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.board-lane-heading .issue-title:hover{text-decoration:none}
+.board-lane-progress{color:var(--faint);font-size:12px;font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+.board-lane-heading .status-control{margin-left:4px;flex:none}
+.board-cell{list-style:none;margin:8px 0 14px;padding:4px;min-height:56px;display:flex;flex-direction:column;gap:6px;border-radius:8px;background:var(--surface-subtle)}
+.board-card{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:9px 11px;display:flex;flex-direction:column;gap:6px;cursor:grab;touch-action:manipulation;user-select:none;min-width:0}
 .board-card:hover{background:var(--surface-hover)}
 .board-card:focus-visible{outline:3px solid var(--focus-ring);outline-offset:1px}
 .board-card.dragging{opacity:.35}
 .board-card.overlay{cursor:grabbing;box-shadow:0 10px 30px #0007}
-.board-card .issue-title{font-size:12px;overflow-wrap:anywhere}
+.board-card .issue-title{font-size:13px;font-weight:400;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+.board-card .issue-title:hover{color:var(--accent);text-decoration:none}
 .board-card-key{display:flex;align-items:center;gap:6px}
-.board-card-key .issue-key{font-size:11px}
+.board-card-key .issue-key{color:var(--faint);font-size:11px;font-weight:400;font-variant-numeric:tabular-nums}
+.board-card-key .issue-key:hover{color:var(--text);text-decoration:none}
 .board-card-key .blocked-badge{margin-inline-start:auto}
 .board-card-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.board-card-meta .assignee{font-size:11px;gap:5px;max-width:120px}
+.board-card-meta .assignee-avatar{width:16px;height:16px}
+@media(max-width:720px){
+  .board{padding:0 16px 16px}
+  .board-lane-heading{flex-wrap:wrap;margin:0 -16px;padding:6px 16px}
+  .board-lane-heading .issue-title{white-space:normal;overflow-wrap:anywhere}
+}

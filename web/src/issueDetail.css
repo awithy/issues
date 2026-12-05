@@ -1,0 +1,69 @@
+/* Issue detail page: top bar crumb, main fields, property grid, flat sections. */
+.back-link { padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); gap: 4px; font-weight: 400; white-space: nowrap; }
+.back-link:hover { background: none; color: var(--text); }
+.issue-detail-body { padding: 24px 32px; }
+
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; }
+.detail-main { min-width: 0; }
+.detail-main .field { margin-bottom: 16px; }
+.title-field input { padding: 7px 10px; font-size: 17px; font-weight: 600; }
+.issue-detail .markdown-field { margin-bottom: 16px; }
+.issue-detail .markdown-field .field-heading { margin-bottom: 6px; }
+.issue-detail .markdown-field .markdown { min-height: 160px; padding: 12px 14px; }
+
+/* Properties: compact label/value grid. */
+.detail-meta { align-self: start; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.detail-meta h3 { margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+.detail-meta .field { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 8px; row-gap: 4px; align-items: center; margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.detail-meta .field > * { grid-column: 2; }
+.detail-meta .field > label:first-child { grid-column: 1; font-weight: 400; }
+.detail-meta .field input, .detail-meta .field select { padding: 4px 8px; font-size: 12px; color: var(--text); }
+.detail-meta .field input[type="checkbox"] { justify-self: start; width: auto; margin: 0; }
+.detail-meta .field small { font-size: 11px; line-height: 1.45; }
+.detail-meta .labels { gap: 4px; }
+.detail-meta .parent-link { margin: 0 0 6px 104px; font-size: 12px; }
+.detail-dates { margin: 12px 0 0; font-size: 11px; }
+.detail-dates + .detail-dates { margin-top: 6px; }
+
+.save-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
+.save-bar .muted { margin-left: auto; font-size: 11px; }
+
+/* Flat sections below the form. */
+.attachments, .image-attachments { max-width: 100%; padding: 20px 0; border-top: 1px solid var(--border); }
+.attachments h3, .image-attachments h3 { font-size: 13px; font-weight: 600; }
+.attachments > p { font-size: 12px; margin: 8px 0 0; }
+.attachments .field-heading { margin-bottom: 6px; }
+.attachments .button, .attachments .field-heading button { font-size: 12px; padding: 4px 9px; }
+.attachments form .field { margin-bottom: 8px; }
+.attachment-list { list-style: none; padding: 0; margin: 12px 0 0; }
+.attachment-list li { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 8px 0; border-top: 1px solid var(--border); }
+.attachment-list li a { font-size: 12px; overflow-wrap: anywhere; }
+.attachment-list small { margin-left: 10px; font-size: 11px; }
+.attachment-list button { font-size: 11px; padding: 4px 8px; }
+.image-attachment { margin: 12px 0 0; padding: 12px; min-width: 0; }
+.image-attachment figcaption { margin-bottom: 8px; font-size: 12px; }
+.image-attachment figcaption > span { min-width: 0; overflow-wrap: anywhere; }
+.image-attachment figcaption button { font-size: 11px; padding: 4px 8px; }
+.attachment-preview { display: block; width: 100%; height: auto; border-radius: 6px; }
+
+/* Sub-task table inside a flat section. */
+.sub-tasks-table { margin-top: 10px; }
+.sub-tasks-table thead th { position: static; background: transparent; }
+.sub-tasks-table thead th:first-child, .sub-tasks-table td:first-child { padding-left: 4px; }
+.sub-tasks-table thead th:last-child, .sub-tasks-table td:last-child { padding-right: 4px; }
+.sub-tasks-table .sub-task-title { width: 100%; }
+.sub-tasks-table .sub-task-title .issue-title { margin-right: 8px; overflow-wrap: anywhere; white-space: normal; }
+.sub-tasks-table th.priority-cell { text-align: right; }
+.sub-tasks-table .issue-actions button { font-size: 11px; }
+
+@media (max-width: 1050px) {
+  .issue-detail-body { padding: 20px 24px; }
+  .detail-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; }
+}
+@media (max-width: 720px) {
+  .issue-detail-body { padding: 16px; }
+  .detail-layout { grid-template-columns: 1fr; }
+  .detail-meta { margin-bottom: 16px; }
+  .save-bar { flex-wrap: wrap; }
+  .save-bar .muted { margin-left: 0; width: 100%; }
+}

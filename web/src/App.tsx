@@ -181,7 +181,7 @@ export function App() {
       </>}
       <ErrorNotice error={error} />
       <div role="status">{saveNotice && <span className="save-toast">{saveNotice.text}</span>}</div>
-      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <div className="page-content"><IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} username={username} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
+      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} username={username} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
         draft={route.issue === 'new' ? newIssueDraft?.values : undefined}
         onBack={() => navigate(project.projectId, undefined, route.viewId, route.board)}
         onSaved={issue => {
@@ -197,7 +197,7 @@ export function App() {
           setSaveNotice({ text: 'Moved ' + route.issue + ' to ' + issue.issueKey });
           location.replace('#' + projectPath(issue.projectId, undefined, issue.issueKey));
         }}
-        onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId, route.board); }} /></div>
+        onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId, route.board); }} />
         : <>
           <IssueFilterBar project={project} board={route.board} sort={sort} total={total} complete={complete}
             search={search} onSearch={value => { setSearch(value); setPage(1); }}
