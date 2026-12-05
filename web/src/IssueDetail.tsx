@@ -85,7 +85,7 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
   }
   return <section className="issue-detail">
     <button className="back-link" onClick={onBack} aria-keyshortcuts="Escape" title="Back to issues (Esc)">← Back to issues</button>
-    <div className="page-heading"><div><div className="eyebrow">{project.key} / {issueKey || 'NEW ISSUE'}</div><h1>{issueKey ? 'Issue details' : 'Create issue'}</h1></div>
+    <div className="page-heading"><div><div className="eyebrow">{project.key}{!issueKey && ' / NEW ISSUE'}</div><h1>{issue?.issueKey ?? issueKey ?? 'Create issue'}</h1></div>
       {issue && <div className="heading-actions">
         <button type="button" className="danger ghost" disabled={busy} onClick={() => {
           if (confirm('Permanently delete ' + issue.issueKey + ' and all its attachments? This cannot be undone.')) void run(async () => { await api.deleteIssue(issue.issueId); onDeleted(); });

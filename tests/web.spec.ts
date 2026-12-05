@@ -120,6 +120,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await expect(page.getByRole('link', { name: 'hello.txt', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to issues' }).click();
   await expect(page.getByRole('link', { name: 'Build a landing page', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'WEB-1', exact: true })).toHaveCSS('font-size', '13px');
   await expect(page.locator('.table-wrap')).toHaveCSS('background-color', 'rgb(23, 28, 39)');
   await page.getByLabel('Status of WEB-1').selectOption({ label: 'in progress' });
   await expect(page.getByLabel('Status of WEB-1')).toBeEnabled();
@@ -240,7 +241,7 @@ test('image attachments: scaled previews, full-size dialog, reload, and deletion
     if (filename === 'screenshot.png') await page.keyboard.press('Escape');
     else await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Issue details', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: issue.issueKey, level: 1, exact: true })).toBeVisible();
     await expect(gallery.getByRole('button', { name: 'Expand ' + filename, exact: true })).toBeFocused();
   }
   await page.reload();
