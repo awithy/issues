@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Issue } from '../../src/shared/types';
 import type { IssueRow } from './issueRows';
 
-export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loading, onCreate, onSwitchProject, onOpen, onChangeStatus, onAdjustPriority }: {
+export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loading, onCreate, onSwitchProject, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority }: {
   tableKey: string | undefined;
   tableRef: RefObject<HTMLDivElement | null>;
   rows: IssueRow[];
@@ -12,6 +12,7 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loadi
   onSwitchProject: () => void;
   onOpen: (issue: Issue) => void;
   onChangeStatus: (issue: Issue) => void;
+  onAddSubTasks: (issue: Issue) => void;
   onAdjustPriority: (issue: Issue, delta: -1 | 1) => Promise<void>;
 }) {
   const adjustingPriority = useRef(false);
@@ -44,11 +45,12 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loadi
         adjustingPriority.current = true;
         void onAdjustPriority(selected.issue, key === 'k' ? -1 : 1)
           .finally(() => { adjustingPriority.current = false; });
-      } else if (key === 's') {
+      } else if (key === 's' || (key === 'n' && event.shiftKey)) {
         const selected = rows.find(({ issue }) => issue.issueId === selectedId);
         if (!selected || event.repeat) return;
         event.preventDefault();
-        onChangeStatus(selected.issue);
+        if (key === 's') onChangeStatus(selected.issue);
+        else onAddSubTasks(selected.issue);
       } else if (key === 'enter') {
         // Keep native activation for links and buttons, even when a row is selected.
         if (target instanceof Element && target.closest('a, button, summary, [role="button"]')) return;
@@ -70,7 +72,7 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loadi
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled, loading, rows, selectedId, tableRef, onCreate, onSwitchProject, onOpen, onChangeStatus, onAdjustPriority]);
+  }, [enabled, loading, rows, selectedId, tableRef, onCreate, onSwitchProject, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority]);
 
   return { selectedIssueId: selectedId, setSelectedIssueId: setSelectedId };
 }

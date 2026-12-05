@@ -12,6 +12,7 @@ const sections: { title: string; rows: [action: string, keys: string[]][] }[] = 
   { title: 'Selected issue', rows: [
     ['Open issue', ['Enter']],
     ['Open status picker', ['s']],
+    ['Add sub-tasks', ['Shift', 'n']],
     ['Raise priority', ['Shift', 'k']],
     ['Lower priority', ['Shift', 'j']],
   ] },

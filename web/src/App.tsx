@@ -85,6 +85,7 @@ export function App() {
     onSwitchProject: () => setProjectPicker(true),
     onOpen: issue => navigate(project!.projectId, issue.issueKey, route.viewId, route.board),
     onChangeStatus: issue => { if (changing === undefined) setStatusPickerIssue(issue); },
+    onAddSubTasks: setSubTaskParent,
     onAdjustPriority: async (issue, delta) => {
       setError('');
       try { await api.adjustIssuePriority(issue.issueId, delta); setRevision(r => r + 1); }
@@ -236,7 +237,7 @@ export function App() {
               <td>{issue.priority}</td>
               <td><span className={!issue.assignee ? 'muted' : ''}>{issue.assignee || 'Unassigned'}</span></td>
               <td><div className="labels">{issue.labels.map((label, index) => <button className="label" key={index} aria-label={'Filter by label ' + label} aria-pressed={labelFilters.includes(label)} onClick={() => { setLabelFilters(previous => previous.includes(label) ? previous : [...previous, label]); setPage(1); }}>{label}</button>)}</div></td>
-              <td className="issue-actions"><button className="ghost" aria-label={'Add sub-tasks to ' + issue.issueKey} title="Add sub-tasks" onClick={() => setSubTaskParent(issue)}><IssueTypeIcon type="Sub-Task" /></button></td>
+              <td className="issue-actions"><button className="ghost" aria-label={'Add sub-tasks to ' + issue.issueKey} aria-keyshortcuts={selectedIssueId === issue.issueId ? 'Shift+N' : undefined} title="Add sub-tasks" onClick={() => setSubTaskParent(issue)}><IssueTypeIcon type="Sub-Task" /></button></td>
             </tr>)}</tbody></table>
             {!issues.length && <div className="empty-state"><span className="empty-icon">☷</span><h3>{loading ? 'Loading issues…' : view || search || statusFilter || labelFilters.length ? 'No matching issues' : 'A fresh start'}</h3>
               {!loading && <><p>{view || search || statusFilter || labelFilters.length ? 'Try different search, status, or label filters, or edit the view filters.' : 'Create your first issue and give the work a place to live.'}</p>{!view && !search && !statusFilter && !labelFilters.length && <button className="secondary" onClick={() => setQuickCreate(true)}>Create first issue</button>}</>}

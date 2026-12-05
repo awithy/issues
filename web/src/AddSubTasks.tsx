@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ApiClient } from '../../src/shared/client';
 import type { Issue, Project } from '../../src/shared/types';
 import { ErrorNotice, Modal, message } from './ui';
@@ -13,6 +13,8 @@ export function AddSubTasks({ api, project, parent, onClose, onCreated }: {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const titlesRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { titlesRef.current?.focus(); }, []);
   const titles = text.split(/\r?\n/).map(title => title.trim()).filter(Boolean);
 
   async function submit(event: FormEvent) {
@@ -45,7 +47,7 @@ export function AddSubTasks({ api, project, parent, onClose, onCreated }: {
     <ErrorNotice error={error} />
     <form onSubmit={submit}>
       <label className="field">Sub-task titles
-        <textarea autoFocus required rows={8} value={text} disabled={busy} onChange={event => setText(event.target.value)} placeholder={'Design the layout\nBuild the component\nReview the result'} aria-describedby="sub-task-title-hint" />
+        <textarea ref={titlesRef} required rows={8} value={text} disabled={busy} onChange={event => setText(event.target.value)} placeholder={'Design the layout\nBuild the component\nReview the result'} aria-describedby="sub-task-title-hint" />
         <small id="sub-task-title-hint">One title per line, up to 300 characters each. Blank lines are ignored.</small>
       </label>
       <label className="field">Sub-task status

@@ -241,8 +241,10 @@ test('issue row bulk-adds sub-tasks with a design status and supports a single n
   const addButton = page.getByRole('button', { name: 'Add sub-tasks to ' + parent.issueKey, exact: true });
   await expect(page.locator('.issues-table tbody tr').first().locator('td').last().getByRole('button')).toHaveAccessibleName('Add sub-tasks to ' + parent.issueKey);
   await expect(addButton.getByRole('img', { name: 'Sub-Task', exact: true })).toBeVisible();
-  await addButton.click();
   const dialog = page.getByRole('dialog');
+  await page.keyboard.press('Shift+N');
+  await expect(dialog).toBeHidden();
+  await addButton.click();
   await expect(dialog).toContainText('Parent task');
   await expect(dialog.getByRole('button', { name: 'Create', exact: false })).toBeDisabled();
   await dialog.getByRole('textbox', { name: 'Sub-task titles' }).fill('Canceled task');
@@ -280,8 +282,12 @@ test('issue row bulk-adds sub-tasks with a design status and supports a single n
     expect(child.status.statusId).toBe(project.issueStatuses.find(s => s.title === 'in design')!.statusId);
   }
   const child = issues.find(issue => issue.title === 'design layout')!;
-  await page.getByRole('button', { name: 'Add sub-tasks to ' + child.issueKey, exact: true }).click();
-  await dialog.getByRole('textbox', { name: 'Sub-task titles' }).fill('Nested sub-task');
+  const childRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: child.issueKey, exact: true }) });
+  await childRow.getByRole('cell', { name: 'Unassigned', exact: true }).click();
+  await page.keyboard.press('Shift+N');
+  await expect(dialog).toHaveAccessibleName('Add sub-tasks to ' + child.issueKey);
+  await expect(dialog.getByRole('textbox', { name: 'Sub-task titles' })).toBeFocused();
+  await page.keyboard.type('Nested sub-task');
   await dialog.getByRole('button', { name: 'Create 1 sub-task', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Nested sub-task', exact: true })).toBeVisible();
@@ -760,6 +766,7 @@ test('Sparks-style shortcut help works on lists and issue details without interr
   await create.focus();
   await page.keyboard.press('Shift+Slash');
   await expect(help.getByText('Open status picker')).toBeVisible();
+  await expect(help.getByText('Add sub-tasks', { exact: true })).toBeVisible();
   await expect(help.getByText('Switch projects', { exact: true })).toBeVisible();
   await page.keyboard.press('n');
   await expect(page.getByRole('dialog')).toHaveCount(1);
