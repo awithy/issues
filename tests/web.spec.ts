@@ -81,14 +81,15 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('7');
   await page.getByLabel('Priority', { exact: true }).fill('-2');
   await page.getByRole('textbox', { name: 'Notes', exact: true }).fill('Updated **notes**');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Changes saved');
+  await page.locator('.heading-actions').getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status').getByText('Changes saved')).toBeVisible();
+  await expect(page).toHaveURL(/WEB-1$/);
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue('Updated **notes**');
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('-2');
   await expect(page.getByLabel('Resolution date', { exact: true })).toHaveValue('2025-06-01T12:30:45.123');
   await page.getByLabel('Resolution date', { exact: true }).fill('');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Changes saved');
   await page.reload();
   await expect(page.getByLabel('Resolution date', { exact: true })).toHaveValue('');
@@ -133,7 +134,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByLabel('Parent issue', { exact: true }).selectOption('');
   await expect(page.getByLabel('Issue type', { exact: true })).toBeEnabled();
   await page.getByLabel('Issue type', { exact: true }).selectOption('Bug');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Changes saved');
   await page.reload();
   await expect(page.getByLabel('Issue type', { exact: true })).toHaveValue('Bug');
@@ -158,6 +159,29 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('Ctrl+S and Command+S save issue edits without leaving the detail page', async ({ page }) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Keyboard save', key: 'SAVE' } })).json() as Project;
+  const issue = await (await page.request.post(url + '/api/projects/' + project.projectId + '/issues', { data: { title: 'Edit with shortcuts' } })).json() as Issue;
+  const issueUrl = url + '/#/projects/' + project.projectId + '/issues/' + issue.issueKey;
+  await page.clock.install();
+  await page.goto(issueUrl);
+  const notes = page.getByRole('textbox', { name: 'Notes', exact: true });
+  const toast = page.getByRole('status').getByText('Changes saved');
+  for (const modifier of ['Control', 'Meta']) {
+    const content = 'Saved with ' + modifier;
+    await notes.fill(content);
+    await notes.press(modifier + '+s');
+    await expect(toast).toBeVisible();
+    await expect(page).toHaveURL(issueUrl);
+    await page.clock.fastForward(3_100);
+    await expect(toast).toBeHidden();
+    await page.reload();
+    await expect(notes).toHaveValue(content);
+  }
+  await page.request.delete(url + '/api/projects/' + project.projectId);
 });
 
 test('image attachments: scaled previews, full-size dialog, reload, and deletion', async ({ page }) => {
@@ -308,7 +332,7 @@ test('parent details show and manage sub-tasks across statuses and projects', as
   await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('First child');
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Edited child');
   await page.getByLabel('Assignee', { exact: true }).fill('Alice');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Changes saved');
   const other = await (await page.request.post(url + '/api/projects', { data: { title: 'Other children', key: 'CROSSCHILD' } })).json() as Project;
   const external = await (await page.request.post(url + '/api/projects/' + other.projectId + '/issues', { data: {
@@ -476,11 +500,11 @@ test('status changes append priority from the table and keep the editor priority
   await page.getByRole('link', { name: 'Moving issue', exact: true }).click();
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('13');
   await page.getByRole('combobox', { name: /^Status/ }).selectOption({ label: 'backlog' });
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Changes saved');
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('51');
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Moved issue');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Changes saved');
   await page.reload();
   await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('51');
@@ -1198,7 +1222,7 @@ test('issue links: cross-project navigation, symmetric display, and unlinking', 
   await page.getByRole('button', { name: 'Link issue', exact: true }).click();
   await expect(page.getByRole('link', { name: b.issueKey + ' — ' + b.title, exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue('Unsaved notes');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Changes saved');
   await page.reload();
   await page.getByRole('link', { name: b.issueKey + ' — ' + b.title, exact: true }).click();

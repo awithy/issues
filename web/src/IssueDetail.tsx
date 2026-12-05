@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { ApiClient } from '../../src/shared/client';
 import type { Attachment, Issue, IssueInput, IssueType, Project } from '../../src/shared/types';
 import { ISSUE_TYPES } from '../../src/shared/types';
@@ -6,6 +6,7 @@ import { ErrorNotice, MarkdownField, message } from './ui';
 import { IssueLinks } from './IssueLinks';
 import { IssueSubTasks } from './IssueSubTasks';
 import { ImageAttachments } from './ImageAttachments';
+const saveShortcut = { 'aria-keyshortcuts': 'Control+S Meta+S', title: 'Save changes (Ctrl+S / ⌘S)' };
 function localDateTime(value: string) {
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
@@ -31,16 +32,29 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
   const [loading, setLoading] = useState(!!issueKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [showSaveToast, setShowSaveToast] = useState(false);
+  useEffect(() => {
+    if (!showSaveToast) return;
+    const timeout = window.setTimeout(() => setShowSaveToast(false), 3_000);
+    return () => window.clearTimeout(timeout);
+  }, [showSaveToast]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat || document.querySelector('dialog[open]')) return;
-      event.preventDefault();
-      onBack();
+      if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]')) return;
+      if (event.key === 'Escape' && !event.repeat) {
+        event.preventDefault();
+        onBack();
+      } else if (issueKey && formRef.current && event.key.toLowerCase() === 's' &&
+        (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        if (!busy && !event.repeat) formRef.current.requestSubmit();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onBack]);
+  }, [busy, issueKey, onBack]);
   useEffect(() => {
     if (!issueKey) return;
     let active = true;
@@ -63,27 +77,34 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
   }, [api, issueType]);
   const parent = parents.find(p => p.issueId === parentIssueId);
   async function run(work: () => Promise<void>) {
-    setBusy(true); setError(''); setSaved(false);
+    setBusy(true); setError('');
     try { await work(); } catch (error) { setError(message(error)); } finally { setBusy(false); }
   }
-  async function save(event: FormEvent) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    setShowSaveToast(false);
     await run(async () => {
       const data: IssueInput = { title, issueType, parentIssueId, description, notes, statusId, priority: Number(priority), assignee, resolutionDate, labels: labels.split(',').map(label => label.trim()).filter(Boolean) };
       const result = issue ? await api.updateIssue(issue.issueId, data) : await api.createIssue(project.projectId, data);
-      setIssue(result); setPriority(String(result.priority)); setSaved(true); onSaved(result);
+      setIssue(result); setPriority(String(result.priority));
+      if (issue) setShowSaveToast(true);
+      onSaved(result);
     });
   }
   return <section className="issue-detail">
     <button className="back-link" onClick={onBack} aria-keyshortcuts="Escape" title="Back to issues (Esc)">← Back to issues</button>
     <div className="page-heading"><div><div className="eyebrow">{project.key} / {issueKey || 'NEW ISSUE'}</div><h1>{issueKey ? 'Issue details' : 'Create issue'}</h1></div>
-      {issue && <button className="danger ghost" disabled={busy} onClick={() => {
-        if (confirm('Permanently delete ' + issue.issueKey + ' and all its attachments? This cannot be undone.')) void run(async () => { await api.deleteIssue(issue.issueId); onDeleted(); });
-      }}>Delete issue</button>}
+      {issue && <div className="heading-actions">
+        <button type="button" className="danger ghost" disabled={busy} onClick={() => {
+          if (confirm('Permanently delete ' + issue.issueKey + ' and all its attachments? This cannot be undone.')) void run(async () => { await api.deleteIssue(issue.issueId); onDeleted(); });
+        }}>Delete issue</button>
+        <button type="submit" form={formId} className="primary" disabled={busy} {...saveShortcut}>{busy ? 'Working…' : 'Save changes'}</button>
+      </div>}
     </div>
     <ErrorNotice error={error} />
+    <div role="status">{showSaveToast && <span className="save-toast">Changes saved</span>}</div>
     {loading ? <p className="muted">Loading issue…</p> : issueKey && !issue ? null : <>
-      <form onSubmit={save} onChange={() => setSaved(false)}>
+      <form id={formId} ref={formRef} onSubmit={save}>
         <div className="detail-layout"><div className="detail-main">
           <label className="field">Title<input required maxLength={300} value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to happen?" /></label>
           <MarkdownField label="Description" value={description} onChange={setDescription} />
@@ -111,8 +132,8 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
           {issue && <p className="muted small">Created {new Date(issue.createdAt).toLocaleDateString()}<br />Updated {new Date(issue.updatedAt).toLocaleDateString()}</p>}
           <p className="muted small">Any status can move to any other status.</p>
         </aside></div>
-        <div className="save-bar"><button className="primary" disabled={busy}>{busy ? 'Working…' : issue ? 'Save changes' : 'Create issue'}</button>
-          {saved && <span role="status" className="success">Changes saved</span>}<span className="muted small">Description and Notes support Markdown.</span>
+        <div className="save-bar"><button className="primary" disabled={busy} {...(issueKey ? saveShortcut : {})}>{busy ? 'Working…' : issue ? 'Save changes' : 'Create issue'}</button>
+          <span className="muted small">Description and Notes support Markdown.</span>
         </div>
       </form>
       {issue ? <IssueSubTasks api={api} issue={issue} project={project} projects={projects} />
