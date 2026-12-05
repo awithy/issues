@@ -1,0 +1,35 @@
+.project-picker-search {
+  width: 100%;
+}
+
+.project-picker-results {
+  max-height: min(40vh, 280px);
+  overflow: auto;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-picker-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.project-picker-results li:hover {
+  background: var(--surface-hover);
+}
+
+.project-picker-results li[aria-selected='true'] {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.project-picker-hint {
+  margin: 12px 0 0;
+}

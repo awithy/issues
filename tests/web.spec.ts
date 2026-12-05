@@ -682,6 +682,7 @@ test('Sparks-style shortcut help works on lists and issue details without interr
   await create.focus();
   await page.keyboard.press('Shift+Slash');
   await expect(help.getByText('Open status picker')).toBeVisible();
+  await expect(help.getByText('Switch projects', { exact: true })).toBeVisible();
   await page.keyboard.press('n');
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await page.keyboard.press('Shift+Slash');
@@ -706,6 +707,61 @@ test('Sparks-style shortcut help works on lists and issue details without interr
   await expect(back).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(issue.title);
   await page.request.delete(endpoint);
+});
+
+test('switch projects from issue lists and saved views using the keyboard', async ({ page }) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const endpoint = url + '/api/projects';
+  async function createProject(title: string, key: string) {
+    return await (await page.request.post(endpoint, { data: { title, key } })).json() as Project;
+  }
+  const source = await createProject('Picker source', 'PSRC');
+  const docs = await createProject('Release docs', 'RDOC');
+  const engineering = await createProject('Release engineering', 'RENG');
+  const view = await (await page.request.post(`${endpoint}/${source.projectId}/views`, { data: { title: 'Start here' } })).json();
+  const issue = await (await page.request.post(`${endpoint}/${engineering.projectId}/issues`, { data: { title: 'Keep this draft' } })).json() as Issue;
+  const viewUrl = `${url}/#/projects/${source.projectId}/views/${view.viewId}`;
+  await page.goto(viewUrl);
+  const triggerFocus = page.getByRole('button', { name: '+ Create issue' });
+  const picker = page.getByRole('dialog', { name: 'Switch projects' });
+  const search = picker.getByRole('combobox', { name: 'Search projects' });
+  const listSearch = page.getByRole('textbox', { name: 'Search issues' });
+  await listSearch.press('p');
+  await expect(listSearch).toHaveValue('p');
+  await expect(picker).toBeHidden();
+  await triggerFocus.focus();
+  await page.keyboard.press('p');
+  await expect(search).toBeFocused();
+  await search.fill('reng');
+  await expect(picker.getByRole('option')).toHaveCount(1);
+  await expect(picker.getByRole('option', { name: /Release engineering/, selected: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(page).toHaveURL(viewUrl);
+  await expect(triggerFocus).toBeFocused();
+  await page.keyboard.press('p');
+  await search.fill('release');
+  await expect(picker.getByRole('option', { name: /Release docs/, selected: true })).toBeVisible();
+  await search.press('ArrowDown');
+  await expect(picker.getByRole('option', { name: /Release engineering/, selected: true })).toBeVisible();
+  await search.press('Enter');
+  await expect(page).toHaveURL(`${url}/#/projects/${engineering.projectId}`);
+  await expect(picker).toBeHidden();
+
+  await page.getByRole('link', { name: issue.issueKey, exact: true }).click();
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await title.fill('Unsaved edit');
+  await page.getByRole('button', { name: 'Back to issues' }).focus();
+  await page.keyboard.press('p');
+  await expect(picker).toBeHidden();
+  await expect(title).toHaveValue('Unsaved edit');
+  await page.keyboard.press('Escape');
+  await expect(triggerFocus).toBeVisible();
+  await page.keyboard.press('p');
+  await search.fill(String(docs.projectId));
+  await search.press('Enter');
+  await expect(page).toHaveURL(`${url}/#/projects/${docs.projectId}`);
+  for (const project of [source, docs, engineering]) await page.request.delete(`${endpoint}/${project.projectId}`);
 });
 
 test('quick create supports a keyboard-only workflow and keeps the current list and search', async ({ page }) => {

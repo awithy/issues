@@ -6,6 +6,7 @@ const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 const sections: { title: string; rows: [action: string, keys: string[]][] }[] = [
   { title: 'Issue list', rows: [
     ['Create an issue', ['n']],
+    ['Switch projects', ['p']],
     ['Select next / previous row', ['j', '/', 'k']],
   ] },
   { title: 'Selected issue', rows: [

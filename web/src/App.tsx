@@ -10,6 +10,7 @@ import { IssueTypeIcon } from './IssueTypeIcon';
 import { ProjectSettings } from './ProjectSettings';
 import { ViewSettings } from './ViewSettings';
 import { ShortcutHelp } from './ShortcutHelp';
+import { ProjectPicker } from './ProjectPicker';
 import { groupIssueRows } from './issueRows';
 import { useIssueTableScroll } from './useIssueTableScroll';
 import { useIssueTableKeyboard } from './useIssueTableKeyboard';
@@ -63,6 +64,7 @@ export function App() {
   }
   const [createProject, setCreateProject] = useState(false);
   const [quickCreate, setQuickCreate] = useState(false);
+  const [projectPicker, setProjectPicker] = useState(false);
   const [newIssueDraft, setNewIssueDraft] = useState<{ hash: string; values: IssueDraft }>();
   const [subTaskParent, setSubTaskParent] = useState<Issue>();
   const [settings, setSettings] = useState(false);
@@ -75,6 +77,7 @@ export function App() {
   const { selectedIssueId, setSelectedIssueId } = useIssueTableKeyboard({
     tableKey, tableRef, rows: issueRows, enabled: !!tableKey && !route.issue, loading,
     onCreate: () => setQuickCreate(true),
+    onSwitchProject: () => setProjectPicker(true),
     onOpen: issue => navigate(project!.projectId, issue.issueKey, route.viewId),
     onChangeStatus: issue => { if (changing === undefined) setStatusPickerIssue(issue); },
     onAdjustPriority: async (issue, delta) => {
@@ -87,7 +90,7 @@ export function App() {
   useEffect(() => {
     const listener = () => {
       const hash = location.hash;
-      setRoute(readRoute()); setError(''); setQuickCreate(false);
+      setRoute(readRoute()); setError(''); setQuickCreate(false); setProjectPicker(false);
       setNewIssueDraft(draft => draft?.hash === hash ? draft : undefined);
     };
     addEventListener('hashchange', listener); return () => removeEventListener('hashchange', listener);
@@ -207,6 +210,8 @@ export function App() {
         </> : <div className="welcome"><span className="empty-icon">▦</span><h1>{projectsLoading ? 'Loading projects…' : route.projectId ? 'Project not found' : 'Make room for the work.'}</h1><p className="muted">Start with a project. Add issues. Keep moving.</p><button className="primary" onClick={() => setCreateProject(true)}>+ Create project</button></div>}
     </main></div>
     {tableKey && <ShortcutHelp key={tableKey} />}
+    {projectPicker && tableKey && !route.issue && <ProjectPicker projects={projects} onClose={() => setProjectPicker(false)}
+      onSelect={projectId => { setProjectPicker(false); navigate(projectId); }} />}
     {quickCreate && project && !route.issue && !viewMissing && <QuickCreateIssue api={api} projectId={project.projectId}
       onClose={() => setQuickCreate(false)}
       onCreated={issue => {

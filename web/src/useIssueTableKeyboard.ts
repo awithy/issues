@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Issue } from '../../src/shared/types';
 import type { IssueRow } from './issueRows';
 
-export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loading, onCreate, onOpen, onChangeStatus, onAdjustPriority }: {
+export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loading, onCreate, onSwitchProject, onOpen, onChangeStatus, onAdjustPriority }: {
   tableKey: string | undefined;
   tableRef: RefObject<HTMLDivElement | null>;
   rows: IssueRow[];
   enabled: boolean;
   loading: boolean;
   onCreate: () => void;
+  onSwitchProject: () => void;
   onOpen: (issue: Issue) => void;
   onChangeStatus: (issue: Issue) => void;
   onAdjustPriority: (issue: Issue, delta: -1 | 1) => Promise<void>;
@@ -27,10 +28,11 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loadi
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return;
       const key = event.key.toLowerCase();
-      if (key === 'n' && !event.shiftKey) {
+      if ((key === 'n' || key === 'p') && !event.shiftKey) {
         if (event.repeat) return;
         event.preventDefault();
-        onCreate();
+        if (key === 'n') onCreate();
+        else onSwitchProject();
         return;
       }
       if (loading) return;
@@ -68,7 +70,7 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loadi
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled, loading, rows, selectedId, tableRef, onCreate, onOpen, onChangeStatus, onAdjustPriority]);
+  }, [enabled, loading, rows, selectedId, tableRef, onCreate, onSwitchProject, onOpen, onChangeStatus, onAdjustPriority]);
 
   return { selectedIssueId: selectedId, setSelectedIssueId: setSelectedId };
 }
