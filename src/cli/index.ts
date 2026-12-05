@@ -186,6 +186,21 @@ issues.command('unlink <issue> <other-issue>').description('Remove a link withou
   const client = await api(); await client.unlinkIssue(ref, other); showIssue(await client.issue(ref));
 });
 issues.command('delete <issue>').option('--yes', 'Confirm permanent issue and attachment deletion').action(async (ref, options) => { confirm(options); await (await api()).deleteIssue(ref); console.log('Issue permanently deleted'); });
+const comments = program.command('comment').description('Manage issue comments (only the author can edit; anyone can delete)');
+async function commentBody(body: string | undefined, options: { file?: string }) {
+  if (options.file) return readFile(options.file, 'utf8');
+  if (body === undefined) throw new Error('Provide comment Markdown or --file <path>');
+  return body;
+}
+comments.command('list <issue>').action(async ref => {
+  const list = await (await api()).comments(ref);
+  print(list, list.map(c => ({ id: c.commentId, author: c.author, created: c.createdAt, edited: c.updatedAt === c.createdAt ? '' : c.updatedAt, body: c.body })));
+});
+comments.command('add <issue> [markdown]').option('--file <path>', 'Read comment Markdown from a file')
+  .action(async (ref, body, options) => print(await (await api()).addComment(ref, await commentBody(body, options))));
+comments.command('update <comment-id> [markdown]').option('--file <path>', 'Read comment Markdown from a file')
+  .action(async (id, body, options) => print(await (await api()).updateComment(Number(id), await commentBody(body, options))));
+comments.command('delete <comment-id>').option('--yes', 'Confirm permanent comment deletion').action(async (id, options) => { confirm(options); await (await api()).deleteComment(Number(id)); console.log('Comment permanently deleted'); });
 const attachments = program.command('attachment').description('Manage DB-stored files');
 attachments.command('list <issue>').action(async ref => print((await (await api()).issue(ref)).attachments));
 attachments.command('upload <issue> <file>').action(async (ref, path) => {

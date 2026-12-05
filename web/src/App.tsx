@@ -157,7 +157,7 @@ export function App() {
     </aside>
     <main className="main-content"><ErrorNotice error={error} />
       <div role="status">{saveNotice && <span className="save-toast">{saveNotice.text}</span>}</div>
-      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
+      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} username={username} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
         draft={route.issue === 'new' ? newIssueDraft?.values : undefined}
         onBack={() => navigate(project.projectId, undefined, route.viewId)}
         onSaved={issue => {

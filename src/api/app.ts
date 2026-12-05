@@ -43,6 +43,7 @@ const viewFilters = z.object({
 }).strict();
 const viewInput = z.object({ title, filters: viewFilters.default({ labels: [], statusIds: [], issueTypes: [] }) }).strict();
 const viewPatch = z.object({ title: title.optional(), filters: viewFilters.optional() }).strict().refine(nonempty, 'Provide a field to update');
+const commentInput = z.object({ body: z.string().trim().min(1, 'Comment cannot be empty').max(100000) }).strict();
 const issueRef = (value: unknown) => z.string().trim().toUpperCase().regex(/^(?:[1-9]\d*|[A-Z][A-Z0-9]{0,11}-[1-9]\d*)$/, 'Use an issue ID or key such as WEB-123').parse(value);
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const cookieName = 'issues_session';
@@ -124,6 +125,10 @@ export function createApp(options: { pool: pg.Pool; users: User[]; publicOrigin?
   router.delete('/issues/:ref', async (req, res) => { await repo.deleteIssue(issueRef(req.params.ref)); res.sendStatus(204); });
   router.put('/issues/:ref/links/:other', async (req, res) => { await repo.linkIssue(issueRef(req.params.ref), issueRef(req.params.other)); res.sendStatus(204); });
   router.delete('/issues/:ref/links/:other', async (req, res) => { await repo.unlinkIssue(issueRef(req.params.ref), issueRef(req.params.other)); res.sendStatus(204); });
+  router.get('/issues/:ref/comments', async (req, res) => res.json(await repo.comments(issueRef(req.params.ref))));
+  router.post('/issues/:ref/comments', async (req, res) => res.status(201).json(await repo.addComment(issueRef(req.params.ref), res.locals.username, commentInput.parse(req.body).body)));
+  router.patch('/comments/:id', async (req, res) => res.json(await repo.updateComment(id.parse(req.params.id), res.locals.username, commentInput.parse(req.body).body)));
+  router.delete('/comments/:id', async (req, res) => { await repo.deleteComment(id.parse(req.params.id)); res.sendStatus(204); });
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 0 } });
   router.post('/issues/:ref/attachments', upload.single('file'), async (req, res) => {
     if (!req.file) throw new HttpError(400, 'Attach a file using the file field');

@@ -10,7 +10,7 @@ Guiding principles:
 
 1. **Keep it simple.** One API, one database, two thin clients. Avoid services and abstractions that do not solve a current problem.
 2. **The API owns application data access.** Web and CLI operations go through the same HTTP API; neither client connects to Postgres.
-3. **All authenticated users are equal.** Authentication is required, but there are no roles, project permissions, or ownership restrictions.
+3. **All authenticated users are equal.** Authentication is required, but there are no roles or project permissions. The only ownership restriction is that a comment can be edited only by its author.
 4. **Statuses describe work; they do not constrain transitions.** Any issue can move directly to any status in its project.
 5. **Deletes are permanent.** No trash, soft-delete flags, or restore workflow.
 6. **Test functionality, not every imaginable edge case.** Cover primary workflows and high-priority failures, particularly authentication and data integrity.
@@ -188,6 +188,18 @@ The `issue_links` table stores one row per pair with `issue_id_a < issue_id_b`. 
 
 Issue responses include `linkedIssues`, sorted by project key then issue number. Summaries are read from the current issues rather than copied into the link, so title changes are reflected immediately. Link mutations are separate from issue patches and do not advance either issue's `updatedAt` timestamp. Removing a link never deletes an issue; deleting either endpoint removes the link without affecting the other issue.
 
+### Issue comment
+
+| Field | Storage / behavior |
+| --- | --- |
+| `commentId` | Integer identity primary key. |
+| `issueId` | Owning issue; comments cascade with it. |
+| `author` | Username of the session that created the comment. Set by the server, never by the client. |
+| `body` | Markdown source, trimmed, 1–100,000 characters. |
+| `createdAt` / `updatedAt` | Creation and last-edit timestamps; differing values mean the comment was edited. |
+
+Comments are listed oldest first. Any authenticated user can add or delete any comment; only the original author can edit one (`403` otherwise). This is the only per-user authorization rule in the app. Authors are plain usernames, so comments survive removal of that user from the config, after which nobody can edit them but anyone can still delete them. Comments are not included in issue responses (to keep list payloads small) and do not change the issue's `updatedAt`.
+
 ### Attachment
 
 | Field | Storage / behavior |
@@ -216,7 +228,7 @@ The schema enforces:
 - Unique project keys.
 - Unique `(project_id, issue_number)` pairs.
 - A composite foreign key from an issue’s `(project_id, status_id)` to a status in the same project.
-- Project-to-issue, project-to-status, and issue-to-attachment cascading deletion.
+- Project-to-issue, project-to-status, issue-to-attachment, and issue-to-comment cascading deletion.
 - Allowed issue types, the exact relationship between Sub-Task type and non-null parent, and no self-parenting.
 - A parent foreign key that prevents orphaning Sub-Tasks on deletion. Longer cycles are rejected by the repository.
 - Unique canonical issue-link pairs, no self-links, and cascading removal of links when either endpoint is deleted.
@@ -310,7 +322,7 @@ Removing a user and restarting the API blocks that user’s sessions. Changing a
 
 ### Authorization and browser protections
 
-Every authenticated user can read, create, edit, and delete every project, issue, and attachment. Assignment conveys no permission or ownership. Health and login are public; application data endpoints are authenticated.
+Every authenticated user can read, create, edit, and delete every project, issue, and attachment, and can add or delete any comment. Editing a comment is limited to its author, compared against the session username. Assignment conveys no permission or ownership. Health and login are public; application data endpoints are authenticated.
 
 Browser mutation requests with an `Origin` header must match the request’s origin or the exact configured `PUBLIC_ORIGIN`. Together with SameSite cookies, this protects against cross-origin cookie-based mutations. CORS is not enabled; the deployed web app and API should share one public origin. The CLI does not require browser CORS support.
 
@@ -347,6 +359,10 @@ The API is rooted at `/api`. Request and response bodies are JSON except attachm
 | DELETE | `/issues/:id-or-key` | Permanently delete an issue, its attachments, and its links. |
 | PUT | `/issues/:id-or-key/links/:other-id-or-key` | Ensure an undirected link exists; no request body. |
 | DELETE | `/issues/:id-or-key/links/:other-id-or-key` | Remove an undirected link without deleting either issue. |
+| GET | `/issues/:id-or-key/comments` | List comments, oldest first. |
+| POST | `/issues/:id-or-key/comments` | Add `{ body }` as the current user. |
+| PATCH | `/comments/:id` | Replace `{ body }`; only the author may edit. |
+| DELETE | `/comments/:id` | Permanently delete any comment. |
 | POST | `/issues/:id-or-key/attachments` | Upload multipart field `file`. |
 | GET | `/attachments/:id` | Download authenticated binary content. |
 | DELETE | `/attachments/:id` | Permanently delete an attachment. |
@@ -390,8 +406,8 @@ Errors have the shape `{ "error": "message" }` and an appropriate HTTP status:
 | --- | --- |
 | 400 | Invalid input, empty patch, or status from another project. |
 | 401 | Bad login, missing session, expired session, or revoked session. |
-| 403 | Disallowed browser origin. |
-| 404 | Missing project, issue, attachment, or endpoint. |
+| 403 | Disallowed browser origin, or editing another user's comment. |
+| 404 | Missing project, issue, comment, attachment, or endpoint. |
 | 409 | Duplicate project key or issue number within a project, removal of an in-use status, or conflicting related data. |
 | 413 | File or request exceeds its size limit. |
 | 429 | Login rate limit exceeded. |
@@ -418,6 +434,7 @@ Its main surfaces are:
 - **Sub-tasks section:** saved issues show all direct children with key/title links, inline status selection, priority, assignee, and confirmed permanent deletion. Cross-project children use their own project’s statuses and detail routes. Add sub-tasks reuses the bulk creation dialog with the current issue as parent and creates children in its project. Creation, status changes, and deletion persist immediately and refresh only the child list, preserving unsaved parent editor fields. Open a child to edit other properties, reparent it, or convert its type; its existing View parent link returns to the parent’s refreshed detail page. Unsaved new issues show a create-first hint.
 - **Markdown fields:** independent Write/Preview controls using `react-markdown` and `remark-gfm`; raw HTML is not rendered.
 - **Linked issues section:** enter an issue key or ID to link it, navigate to linked issues, or unlink from either endpoint. Links persist immediately, independently of unsaved editor fields, and are available after issue creation.
+- **Comments section:** saved issues list comments with author, time, an “(edited)” marker, and rendered Markdown. A textarea at the bottom adds a comment (button or Ctrl/Command+Enter). Edit appears only on the current user's comments and swaps in an inline textarea (Save, Cancel, or Esc, which cancels the edit rather than leaving the issue). Delete is available on every comment after confirmation. Comment changes persist immediately, independently of unsaved editor fields.
 - **Attachment section:** files can be attached after issue creation; upload/delete operations persist separately from unsaved text edits.
 - **Project settings:** rename project; add, rename, reorder, and remove statuses; edit completion flags; delete the project.
 
@@ -425,13 +442,15 @@ Search/filter changes request fresh API results after a short delay. Mutations u
 
 ### CLI
 
-The CLI is built with Commander and the shared `ApiClient`. Command groups are `project`, `view`, `issue`, and `attachment`, with `login`, `logout`, and `whoami` at the top level.
+The CLI is built with Commander and the shared `ApiClient`. Command groups are `project`, `view`, `issue`, `comment`, and `attachment`, with `login`, `logout`, and `whoami` at the top level.
 
 For reverse proxies requiring mTLS, `--client-cert` / `--client-key` select a PEM certificate chain and private key, defaulting to `ISSUES_CLIENT_CERT` / `ISSUES_CLIENT_KEY`. Both are required together; explicit flags take precedence. The CLI creates an Undici agent for the command and closes it afterward. It injects a fetch function into the shared client, covering JSON requests, uploads, and downloads without importing Node TLS code into the browser bundle. Server certificate verification stays enabled, and normal API authentication is still required. Certificate contents and paths are not persisted in session files. Optional per-user defaults (`apiUrl`, `clientCert`, `clientKey`) are read from `connection.json` alongside the session file, so relocating the session with `ISSUES_CONFIG` also isolates connection defaults. Precedence is flags, environment variables, connection defaults, saved session URL, then the built-in URL. Certificate paths in JSON must be absolute. Logout leaves connection defaults in place.
 
 Project arguments accept a key or ID. Issue arguments accept a key or ID. `issue create --issue-number <number>` sets an explicit per-project number; this option is not available on update and is not exposed in the web editor. `--created-at` applies only to creation. `--updated-at` applies to create/update and overrides the update timestamp with an ISO 8601 timestamp with timezone; it can be used alone for timestamp finalization. `--resolution-date` applies to create/update and accepts an ISO 8601 timestamp with timezone or an empty string to clear. `issue show` includes creation, update, and resolution timestamps. Status arguments accept a name or ID, resolved from the project’s API response. `issue types` lists the global types; `--issue-type` sets a type and `--parent` resolves an issue key or ID. Converting a Sub-Task requires `--parent ""` together with the new type. Description and Notes can be supplied inline or read from local Markdown files. Status configuration can be supplied as a JSON array, preserving existing IDs.
 
 `issue link <issue> <other-issue>` adds an undirected link; `issue links <issue>` lists linked summaries, and `issue unlink <issue> <other-issue>` removes a link from either end without confirmation or issue deletion. `issue show` also includes linked issues. Both endpoints accept an issue key or ID.
+
+`comment list <issue>`, `comment add <issue> [markdown]`, `comment update <comment-id> [markdown]`, and `comment delete <comment-id> --yes` manage comments. Add and update accept `--file <path>` instead of inline Markdown. Comment IDs come from `comment list`.
 
 `view list/show/create/duplicate/update/delete` manage saved views within a project. `view duplicate <project> <view-id>` reads the source and creates an independent copy of its saved filters in the same project through the existing API. Its title defaults to “Copy of …” (truncated to 300 characters); `--title` overrides it. View arguments use numeric IDs. Create/update support `--labels`, `--statuses`, and `--issue-types` as comma-separated lists; empty strings clear a category. Status names or IDs are accepted. Updates preserve categories not supplied. `issue list <project> --view <view-id>` applies the persisted filters, optionally narrowed by search/status.
 
@@ -443,9 +462,10 @@ Deletion uses SQL `DELETE`, not a state transition:
 
 ```text
 Delete attachment ── remove its row and stored blob
-Delete issue ──────── remove issue + cascade to its attachments and links
+Delete comment ────── remove only the comment
+Delete issue ──────── remove issue + cascade to its attachments, comments, and links
 Delete view ──────── remove the saved view, leaving issues unchanged
-Delete project ───── remove project + cascade to its issues, attachments, links, statuses, and views
+Delete project ───── remove project + cascade to its issues, attachments, comments, links, statuses, and views
 ```
 
 Database foreign keys perform the cascades, so dependent removal is part of the database delete operation rather than a sequence of client cleanup calls. Issue deletion preserves the surviving project’s counter. Project deletion removes that counter with the project.
@@ -473,7 +493,7 @@ Runtime configuration is read from environment variables, with `.env` support:
 
 Startup validates users, connects to Postgres, applies schema migrations, and starts serving requests. SIGINT/SIGTERM initiate HTTP server shutdown and then close the database pool. Run the server from the repository root because schema, default user-config, and built web paths are relative to that directory.
 
-Numbered SQL files in `db/` are applied automatically or through `npm run db:migrate`, in order, once per database schema. `schema_migrations` records applied filenames. Migrations run in one transaction under a schema-scoped advisory lock so concurrent API startups are safe. `001.sql` remains the idempotent initial schema for compatibility with existing installations; `002.sql` adds issue types and parents, backfilling existing issues to Issue with no parent. `003.sql` adds the issue-links table without changing existing issues. `004.sql` adds nullable resolution dates, leaving existing timestamps and other issue data unchanged. `005.sql` adds optional attachment upload keys and their per-issue partial unique index; existing attachments have no key. `006.sql` adds project views with JSONB filters and cascading project ownership, leaving all existing projects and issues unchanged. `007.sql` adds issue priority. `008.sql` allows the Idea issue type without changing existing issues. `009.sql` adds the blocked flag, defaulting to false for existing and new issues.
+Numbered SQL files in `db/` are applied automatically or through `npm run db:migrate`, in order, once per database schema. `schema_migrations` records applied filenames. Migrations run in one transaction under a schema-scoped advisory lock so concurrent API startups are safe. `001.sql` remains the idempotent initial schema for compatibility with existing installations; `002.sql` adds issue types and parents, backfilling existing issues to Issue with no parent. `003.sql` adds the issue-links table without changing existing issues. `004.sql` adds nullable resolution dates, leaving existing timestamps and other issue data unchanged. `005.sql` adds optional attachment upload keys and their per-issue partial unique index; existing attachments have no key. `006.sql` adds project views with JSONB filters and cascading project ownership, leaving all existing projects and issues unchanged. `007.sql` adds issue priority. `008.sql` allows the Idea issue type without changing existing issues. `009.sql` adds the blocked flag, defaulting to false for existing and new issues. `010.sql` adds issue comments, cascading with their issue.
 
 For production:
 
@@ -507,6 +527,7 @@ Primary coverage includes:
 - Shared saved views, AND/OR filter semantics, filtered pagination/counts, rename/filter edits, project scope, status-reference protection, and view/project deletion.
 - Any-to-any transitions and editable status configuration.
 - Exact binary attachment round trips and permanent deletion.
+- Comments added, edited and deleted by different users, with edits restricted to the author.
 - Concurrent issue creation with unique numbering and no automatic reuse after deletion.
 - Explicit issue numbers through the API and CLI, concurrent creation, counter advancement, duplicate rejection, and prevention of renumbering.
 - Supplied creation/update timestamps, unchanged timestamps after link/file operations, normal update timestamps on edits, and resolution-date creation, editing and clearing through API/CLI/web.

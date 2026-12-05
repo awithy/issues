@@ -1,4 +1,4 @@
-import type { Attachment, CreateIssueInput, Issue, IssueFilters, IssuePage, IssuePagination, UpdateIssueInput, IssueType, Project, ProjectView, ViewInput, StatusInput } from './types.js';
+import type { Attachment, CreateIssueInput, IssueComment, Issue, IssueFilters, IssuePage, IssuePagination, UpdateIssueInput, IssueType, Project, ProjectView, ViewInput, StatusInput } from './types.js';
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
@@ -58,6 +58,10 @@ export class ApiClient {
   deleteIssue(id: number | string) { return this.request<void>('/issues/' + encodeURIComponent(id), { method: 'DELETE' }); }
   linkIssue(id: number | string, other: number | string) { return this.request<void>('/issues/' + encodeURIComponent(id) + '/links/' + encodeURIComponent(other), { method: 'PUT' }); }
   unlinkIssue(id: number | string, other: number | string) { return this.request<void>('/issues/' + encodeURIComponent(id) + '/links/' + encodeURIComponent(other), { method: 'DELETE' }); }
+  comments(id: number | string) { return this.request<IssueComment[]>('/issues/' + encodeURIComponent(id) + '/comments'); }
+  addComment(id: number | string, body: string) { return this.request<IssueComment>('/issues/' + encodeURIComponent(id) + '/comments', { method: 'POST', body: JSON.stringify({ body }) }); }
+  updateComment(id: number, body: string) { return this.request<IssueComment>('/comments/' + id, { method: 'PATCH', body: JSON.stringify({ body }) }); }
+  deleteComment(id: number) { return this.request<void>('/comments/' + id, { method: 'DELETE' }); }
   upload(id: number | string, file: Blob, filename: string, idempotencyKey?: string) {
     const form = new FormData(); form.set('file', file, filename);
     return this.request<Attachment>('/issues/' + encodeURIComponent(id) + '/attachments', { method: 'POST', body: form, headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined });

@@ -469,6 +469,21 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     await assert.rejects(api.download(attachment.attachmentId), failure(404));
     assert.equal((await pool.query('SELECT 1 FROM attachments')).rowCount, 0);
   });
+  await t.test('comments: anyone can add/delete, only the author can edit', async () => {
+    const before = (await api.issue(issue.issueId)).updatedAt;
+    const comment = await api.addComment(issue.issueKey, '  Looks **good**  ');
+    assert.equal(comment.author, 'alice'); assert.equal(comment.body, 'Looks **good**');
+    await bob.addComment(issue.issueId, 'Second');
+    assert.deepEqual((await bob.comments(issue.issueId)).map(c => [c.author, c.body]), [['alice', 'Looks **good**'], ['bob', 'Second']]);
+    await assert.rejects(bob.updateComment(comment.commentId, 'Hijacked'), failure(403));
+    await assert.rejects(api.addComment(issue.issueId, '   '), failure(400));
+    const edited = await api.updateComment(comment.commentId, 'Edited');
+    assert.equal(edited.body, 'Edited'); assert.ok(new Date(edited.updatedAt) >= new Date(comment.updatedAt));
+    await bob.deleteComment(comment.commentId);
+    await assert.rejects(api.updateComment(comment.commentId, 'Gone'), failure(404));
+    assert.deepEqual((await api.comments(issue.issueId)).map(c => c.body), ['Second']);
+    assert.equal((await api.issue(issue.issueId)).updatedAt, before);
+  });
   await t.test('image previews stay authenticated and only allow raster formats inline', async () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
     const image = await api.upload(issue.issueId, new Blob([png]), 'preview.PNG');
@@ -643,6 +658,12 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
       const attachment = JSON.parse(await cli('--json', 'attachment', 'upload', 'CLI-1', path));
       const output = join(temp, 'download.dat'); await cli('attachment', 'download', String(attachment.attachmentId), output);
       assert.deepEqual(await readFile(output), binary);
+      const comment = JSON.parse(await cli('--json', 'comment', 'add', 'CLI-1', 'From the CLI'));
+      assert.equal(comment.author, 'alice');
+      await cli('comment', 'update', String(comment.commentId), 'Edited from the CLI');
+      assert.equal(JSON.parse(await cli('--json', 'comment', 'list', 'CLI-1'))[0].body, 'Edited from the CLI');
+      await cli('comment', 'delete', String(comment.commentId), '--yes');
+      assert.deepEqual(await api.comments('CLI-1'), []);
       await assert.rejects(cli('issue', 'delete', 'CLI-1'), /Pass --yes/);
       await cli('attachment', 'delete', String(attachment.attachmentId), '--yes');
       await cli('issue', 'delete', 'CLI-1', '--yes');
@@ -653,6 +674,7 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
   });
   await t.test('issue and project deletes permanently cascade to attachments', async () => {
     const file = await api.upload(issue.issueId, new Blob([binary]), 'issue.dat');
+    await api.addComment(issue.issueId, 'Deleted with the issue');
     await bob.deleteIssue(issue.issueId);
     await assert.rejects(api.issue(issue.issueId), failure(404));
     await assert.rejects(api.download(file.attachmentId), failure(404));
@@ -663,7 +685,7 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     await assert.rejects(api.project(project.projectId), failure(404));
     await assert.rejects(api.issue(remaining.issueId), failure(404));
     await assert.rejects(api.download(remainingFile.attachmentId), failure(404));
-    for (const table of ['projects', 'issues', 'issue_statuses', 'attachments', 'issue_links', 'project_views']) assert.equal((await pool.query('SELECT 1 FROM ' + table)).rowCount, 0);
+    for (const table of ['projects', 'issues', 'issue_statuses', 'attachments', 'issue_links', 'project_views', 'issue_comments']) assert.equal((await pool.query('SELECT 1 FROM ' + table)).rowCount, 0);
   });
   await t.test('expired sessions and revoked logout tokens cannot access the API', async () => {
     await pool.query("UPDATE sessions SET expires_at=now()-interval '1 minute' WHERE username='bob'");

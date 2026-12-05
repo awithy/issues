@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import type { Attachment, CreateIssueInput, Issue, UpdateIssueInput, Project, StatusInput, IssueFilters, IssuePagination, IssuePage, ProjectView, ViewInput } from '../shared/types.js';
+import type { Attachment, CreateIssueInput, IssueComment, Issue, UpdateIssueInput, Project, StatusInput, IssueFilters, IssuePagination, IssuePage, ProjectView, ViewInput } from '../shared/types.js';
 import { DEFAULT_STATUSES } from '../shared/types.js';
 import { HttpError, transaction } from './db.js';
 type Db = pg.Pool | pg.PoolClient;
@@ -9,6 +9,7 @@ const projectSelect =   "SELECT p.project_id AS \"projectId\", p.title, p.key, "
   "COALESCE((SELECT json_agg(" + statusJson + " ORDER BY s.position) FROM issue_statuses s WHERE s.project_id=p.project_id), '[]') AS \"issueStatuses\", " +
   "COALESCE((SELECT json_agg(v ORDER BY v.\"viewId\") FROM (SELECT " + viewColumns + " FROM project_views WHERE project_id=p.project_id) v), '[]') AS views FROM projects p";
 const attachmentColumns = 'attachment_id AS "attachmentId", filename, content_type AS "contentType", octet_length(data) AS size, created_at AS "createdAt"';
+const commentColumns = 'comment_id AS "commentId", issue_id AS "issueId", author, body, created_at AS "createdAt", updated_at AS "updatedAt"';
 const issueSelect =   "SELECT i.issue_id AS \"issueId\", i.project_id AS \"projectId\", p.key || '-' || i.issue_number AS \"issueKey\", " +
   "i.issue_type AS \"issueType\", i.parent_issue_id AS \"parentIssueId\", i.title, i.description, i.notes, i.priority, i.blocked, i.labels, i.assignee, i.created_at AS \"createdAt\", i.updated_at AS \"updatedAt\", i.resolution_date AS \"resolutionDate\", " + statusJson + " AS status, " +
   "COALESCE((SELECT json_agg(a ORDER BY a.\"attachmentId\") FROM (SELECT " + attachmentColumns + " FROM attachments WHERE issue_id=i.issue_id) a), '[]') AS attachments, " +
@@ -282,6 +283,25 @@ export class Repository {
   async attachment(id: number) {
     const row = (await this.pool.query<Attachment & { data: Buffer }>('SELECT ' + attachmentColumns + ', data FROM attachments WHERE attachment_id=$1', [id])).rows[0];
     if (!row) throw new HttpError(404, 'Attachment not found'); return row;
+  }
+  async comments(ref: string | number) {
+    const issue = await this.issue(ref);
+    return (await this.pool.query<IssueComment>('SELECT ' + commentColumns + ' FROM issue_comments WHERE issue_id=$1 ORDER BY created_at, comment_id', [issue.issueId])).rows;
+  }
+  async addComment(ref: string | number, author: string, body: string) {
+    const issue = await this.issue(ref);
+    return (await this.pool.query<IssueComment>('INSERT INTO issue_comments(issue_id,author,body) VALUES ($1,$2,$3) RETURNING ' + commentColumns, [issue.issueId, author, body])).rows[0]!;
+  }
+  async updateComment(id: number, author: string, body: string) {
+    // Only the original author may edit; anyone may delete.
+    const row = (await this.pool.query<IssueComment>('UPDATE issue_comments SET body=$3, updated_at=now() WHERE comment_id=$1 AND author=$2 RETURNING ' + commentColumns, [id, author, body])).rows[0];
+    if (row) return row;
+    if ((await this.pool.query('SELECT 1 FROM issue_comments WHERE comment_id=$1', [id])).rowCount) throw new HttpError(403, 'Only the comment author can edit this comment');
+    throw new HttpError(404, 'Comment not found');
+  }
+  async deleteComment(id: number) {
+    const result = await this.pool.query('DELETE FROM issue_comments WHERE comment_id=$1', [id]);
+    if (!result.rowCount) throw new HttpError(404, 'Comment not found');
   }
   async deleteAttachment(id: number) {
     const result = await this.pool.query('DELETE FROM attachments WHERE attachment_id=$1', [id]);

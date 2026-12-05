@@ -1485,3 +1485,38 @@ test('issue links: cross-project navigation, symmetric display, and unlinking', 
   await page.request.delete(url + '/api/projects/' + other.projectId);
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
+
+test('issue comments: add, edit own, delete any, and keep unsaved issue edits', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept());
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Commented work', key: 'COM' } })).json() as Project;
+  const issue = await (await page.request.post(url + '/api/projects/' + project.projectId + '/issues', { data: { title: 'Discuss me' } })).json() as Issue;
+  await pool.query("INSERT INTO issue_comments(issue_id, author, body) VALUES ($1, 'bob', 'Comment from **bob**')", [issue.issueId]);
+  await page.goto(url + '/#/projects/' + project.projectId + '/issues/' + issue.issueKey);
+  const comments = page.getByRole('region', { name: /Comments/ });
+  const bobComment = comments.getByRole('listitem', { name: 'Comment by bob' });
+  await expect(bobComment.locator('.markdown')).toHaveText('Comment from bob');
+  await expect(bobComment.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Notes', exact: true }).fill('Unsaved notes');
+  await comments.getByRole('textbox', { name: 'New comment' }).fill('My *first* comment');
+  await page.keyboard.press('Control+Enter');
+  const aliceComment = comments.getByRole('listitem', { name: 'Comment by alice' });
+  await expect(aliceComment.locator('em', { hasText: 'first' })).toBeVisible();
+  await expect(comments.getByRole('textbox', { name: 'New comment' })).toHaveValue('');
+  await aliceComment.getByRole('button', { name: 'Edit', exact: true }).click();
+  await aliceComment.getByRole('textbox', { name: 'Edit comment' }).press('Escape');
+  await expect(aliceComment.getByRole('textbox', { name: 'Edit comment' })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(issue.title);
+  await aliceComment.getByRole('button', { name: 'Edit', exact: true }).click();
+  await aliceComment.getByRole('textbox', { name: 'Edit comment' }).fill('Edited comment');
+  await aliceComment.getByRole('button', { name: 'Save comment', exact: true }).click();
+  await expect(aliceComment).toContainText('Edited comment');
+  await expect(aliceComment).toContainText('(edited)');
+  await bobComment.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(bobComment).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue('Unsaved notes');
+  await page.reload();
+  await expect(comments.getByRole('listitem')).toHaveCount(1);
+  await expect(comments.getByRole('listitem', { name: 'Comment by alice' })).toContainText('Edited comment');
+  await page.request.delete(url + '/api/projects/' + project.projectId);
+});

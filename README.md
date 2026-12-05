@@ -9,13 +9,14 @@ For architecture, data models, API contracts, authentication details, testing st
 - Projects and issues with keys such as `WEB-123`.
 - Global issue types: **Bug, Issue, Task, Sub-Task, Story, Idea**. Only Sub-Tasks have a parent, and a parent is required. Parent details list direct sub-tasks with bulk creation, inline status changes, links to edit, and deletion.
 - Undirected issue links, including across projects, visible from either issue.
+- Markdown comments on issues. Anyone can add or delete a comment; only its author can edit it.
 - Searchable issue table with pagination (100, 500, or 1000 items per page), status filters, clickable labels that add removable match-all filters, inline status changes, click or J/K row selection, Enter to open details, S to pick a status (↑/↓ then Enter selects the next issue after saving; Esc cancels), Shift+K/J to raise/lower priority (shifting conflicts within the same status), and sorting by Key, Type, Status, or Assignee (Status then numeric priority by default, in workflow order; lower priority numbers first).
 - Shared saved views under each project, filtering by labels (match all), statuses (match any), and issue types (match any).
 - Integer issue priority (default **0**), ordering within a status and among sibling Sub-Tasks; never ranking across statuses.
 - Markdown Description and Notes with previews, labels, free-text assignees, and an optional resolution date.
 - A **Blocked** checkbox in issue details shows a badge in issue lists without changing status or priority.
 - Customizable statuses with unrestricted transitions; defaults are **backlog → design → ready → in progress → done → archived**.
-- Multi-user login; every authenticated user has full access.
+- Multi-user login; every authenticated user has full access, except editing other users' comments.
 - File attachments, up to **25 MB per file**.
 - Permanent deletion of attachments, issues, and projects. Deleting an issue or project also deletes its dependent data. Parents cannot be deleted while Sub-Tasks outside the deletion still reference them.
 
@@ -111,6 +112,12 @@ issctl issue update WEB-1 --labels "" --assignee ""
 issctl issue link WEB-1 WEB-2
 issctl issue links WEB-1
 issctl issue unlink WEB-2 WEB-1
+
+issctl comment add WEB-1 "Looks **good**"
+issctl comment add WEB-1 --file ./comment.md
+issctl comment list WEB-1
+issctl comment update 1 "Edited text"   # only the comment's author
+issctl comment delete 1 --yes
 
 issctl attachment upload WEB-1 ./design.png
 issctl attachment list WEB-1

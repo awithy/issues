@@ -5,6 +5,7 @@ import { ISSUE_TYPES } from '../../src/shared/types';
 import { ErrorNotice, MarkdownField, message } from './ui';
 import { IssueLabelField, mergeLabels } from './IssueLabelField';
 import { IssueLinks } from './IssueLinks';
+import { IssueComments } from './IssueComments';
 import { IssueSubTasks } from './IssueSubTasks';
 import { ImageAttachments } from './ImageAttachments';
 import type { IssueDraft } from './QuickCreateIssue';
@@ -13,8 +14,8 @@ function localDateTime(value: string) {
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
 }
-export function IssueDetail({ api, project, projects, issueKey, draft, onBack, onSaved, onDeleted }: {
-  api: ApiClient; project: Project; projects: Project[]; issueKey?: string; draft?: IssueDraft; onBack: () => void;
+export function IssueDetail({ api, username, project, projects, issueKey, draft, onBack, onSaved, onDeleted }: {
+  api: ApiClient; username: string; project: Project; projects: Project[]; issueKey?: string; draft?: IssueDraft; onBack: () => void;
   onSaved: (issue: Issue) => void; onDeleted: () => void;
 }) {
   const [issue, setIssue] = useState<Issue>();
@@ -136,6 +137,8 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
         : <section className="attachments card"><h3>Sub-tasks</h3><p className="muted">Create the issue before adding sub-tasks.</p></section>}
       {issue ? <IssueLinks api={api} issue={issue} onChanged={linkedIssues => setIssue(previous => previous ? { ...previous, linkedIssues } : previous)} />
         : <section className="attachments card"><h3>Linked issues</h3><p className="muted">Create the issue before linking other issues.</p></section>}
+      {issue ? <IssueComments api={api} issueId={issue.issueId} username={username} />
+        : <section className="attachments card"><h3>Comments</h3><p className="muted">Create the issue before adding comments.</p></section>}
       <section className="attachments card"><div className="field-heading"><h3>Attachments <span className="count">{attachments.length}</span></h3>
         {issue && <label className={'button secondary ' + (busy ? 'disabled' : '')}>Attach files<input className="sr-only" type="file" multiple aria-label="Attach files" disabled={busy} onChange={event => {
           const files = Array.from(event.target.files || []); event.target.value = '';
