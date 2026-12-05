@@ -22,6 +22,12 @@ export function App() {
   const [username, setUsername] = useState<string>();
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState('');
+  const [savedIssue, setSavedIssue] = useState<Issue>();
+  useEffect(() => {
+    if (!savedIssue) return;
+    const timeout = window.setTimeout(() => setSavedIssue(undefined), 3_000);
+    return () => window.clearTimeout(timeout);
+  }, [savedIssue]);
   const [route, setRoute] = useState(readRoute);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -134,8 +140,19 @@ export function App() {
       {!projects.length && <p className="muted small">{projectsLoading ? 'Loading projects…' : 'Your projects will appear here.'}</p>}
     </aside>
     <main className="main-content"><ErrorNotice error={error} />
+      <div role="status">{savedIssue && <span className="save-toast">Changes saved</span>}</div>
       {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={route.issue} api={api} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
-        onBack={() => navigate(project.projectId, undefined, route.viewId)} onSaved={issue => { setRevision(r => r + 1); if (route.issue === 'new') navigate(project.projectId, issue.issueKey, route.viewId); }}
+        onBack={() => navigate(project.projectId, undefined, route.viewId)}
+        onSaved={issue => {
+          setRevision(r => r + 1);
+          const current = readRoute();
+          if (current.projectId !== route.projectId || current.viewId !== route.viewId || current.issue !== route.issue) return;
+          if (route.issue === 'new') navigate(project.projectId, issue.issueKey, route.viewId);
+          else {
+            setSavedIssue(issue);
+            navigate(project.projectId, undefined, route.viewId);
+          }
+        }}
         onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId); }} />
         : <>
           <div className="page-heading"><div><div className="eyebrow">{project.key} / {view ? 'VIEW' : 'PROJECT'}</div><h1>{view?.title ?? project.title}</h1>{view && <p className="muted">A saved view of {project.title}.</p>}</div>

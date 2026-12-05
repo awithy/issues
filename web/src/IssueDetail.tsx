@@ -34,12 +34,6 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
   const [error, setError] = useState('');
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const [showSaveToast, setShowSaveToast] = useState(false);
-  useEffect(() => {
-    if (!showSaveToast) return;
-    const timeout = window.setTimeout(() => setShowSaveToast(false), 3_000);
-    return () => window.clearTimeout(timeout);
-  }, [showSaveToast]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]')) return;
@@ -82,12 +76,9 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
   }
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setShowSaveToast(false);
     await run(async () => {
       const data: IssueInput = { title, issueType, parentIssueId, description, notes, statusId, priority: Number(priority), assignee, resolutionDate, labels: labels.split(',').map(label => label.trim()).filter(Boolean) };
       const result = issue ? await api.updateIssue(issue.issueId, data) : await api.createIssue(project.projectId, data);
-      setIssue(result); setPriority(String(result.priority));
-      if (issue) setShowSaveToast(true);
       onSaved(result);
     });
   }
@@ -102,7 +93,6 @@ export function IssueDetail({ api, project, projects, issueKey, onBack, onSaved,
       </div>}
     </div>
     <ErrorNotice error={error} />
-    <div role="status">{showSaveToast && <span className="save-toast">Changes saved</span>}</div>
     {loading ? <p className="muted">Loading issue…</p> : issueKey && !issue ? null : <>
       <form id={formId} ref={formRef} onSubmit={save}>
         <div className="detail-layout"><div className="detail-main">
