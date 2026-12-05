@@ -17,7 +17,7 @@ const sections: { title: string; rows: [action: string, keys: string[]][] }[] = 
     ['Lower priority', ['Shift', 'j']],
   ] },
   { title: 'Status picker', rows: [
-    ['Choose status', ['↑', '/', '↓']],
+    ['Choose status', ['j', '/', 'k', 'or', '↓', '/', '↑']],
     ['Save status', ['Enter']],
     ['Cancel', ['Esc']],
   ] },
@@ -53,7 +53,7 @@ export function ShortcutHelp() {
           <h3>{title}</h3>
           <dl>{rows.map(([action, keys]) => <div className="shortcut-help-row" key={action}>
             <dt>{action}</dt>
-            <dd>{keys.map((key, i) => key === '/' ? <span key={i}>/</span> : <kbd key={i}>{key}</kbd>)}</dd>
+            <dd>{keys.map((key, i) => key === '/' || key === 'or' ? <span key={i}>/</span> : <kbd key={i}>{key}</kbd>)}</dd>
           </div>)}</dl>
         </section>)}
       </div>

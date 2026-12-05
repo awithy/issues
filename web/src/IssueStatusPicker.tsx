@@ -24,16 +24,24 @@ export function IssueStatusPicker({ issue, statuses, onSave, onClose }: {
   }
   return <Modal title={'Change status of ' + issue.issueKey} className="issue-status-picker" onClose={onClose} busy={busy}>
     <ErrorNotice error={error} />
-    <select ref={pickerRef} aria-label="Choose status" size={Math.max(2, statuses.length)} value={statusId} disabled={busy}
+    <select ref={pickerRef} aria-label="Choose status" aria-keyshortcuts="J K" size={Math.max(2, statuses.length)} value={statusId} disabled={busy}
       onChange={event => setStatusId(Number(event.target.value))}
       onKeyDown={event => {
-        if (event.key !== 'Enter') return;
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          if (!event.repeat) void save();
+          return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+        const key = event.key.toLowerCase();
+        if (key !== 'j' && key !== 'k') return;
         event.preventDefault();
-        if (!event.repeat) void save();
+        const next = statuses[event.currentTarget.selectedIndex + (key === 'j' ? 1 : -1)];
+        if (next) setStatusId(next.statusId);
       }}>
       {statuses.map(status => <option key={status.statusId} value={status.statusId}>{status.title}</option>)}
     </select>
-    <p className="muted small">↑/↓ to choose · Enter to save · Esc to cancel</p>
+    <p className="muted small">J/K or ↓/↑ to choose · Enter to save · Esc to cancel</p>
     <div className="modal-actions"><button className="secondary" disabled={busy} onClick={onClose}>Cancel</button><button className="primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Change status'}</button></div>
   </Modal>;
 }

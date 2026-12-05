@@ -1019,7 +1019,7 @@ test('J/K select displayed issue rows and Enter opens details without intercepti
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
 
-test('S opens a status picker with arrow navigation, Enter to save, and Escape to cancel', async ({ page }) => {
+test('S opens a status picker with J/K and arrow navigation, Enter to save, and Escape to cancel', async ({ page }) => {
   await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Keyboard statuses', key: 'SKEY' } })).json() as Project;
   const issue = await (await page.request.post(url + '/api/projects/' + project.projectId + '/issues', { data: { title: 'Change my status' } })).json() as Issue;
@@ -1044,10 +1044,17 @@ test('S opens a status picker with arrow navigation, Enter to save, and Escape t
     await expect(picker).toBeFocused();
     await expect(picker).toHaveValue(String(project.issueStatuses[0]!.statusId));
     await expect(picker.locator('option')).toHaveText(project.issueStatuses.map(s => s.title));
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('k');
+    await expect(picker).toHaveValue(String(project.issueStatuses[0]!.statusId));
+    await page.keyboard.press('j');
     await expect(picker).toHaveValue(String(project.issueStatuses[1]!.statusId));
+    await page.keyboard.press('ArrowDown');
+    await expect(picker).toHaveValue(String(project.issueStatuses[2]!.statusId));
+    await page.keyboard.press('k');
+    await expect(picker).toHaveValue(String(project.issueStatuses[1]!.statusId));
+    await page.keyboard.press('ArrowUp');
+    await expect(picker).toHaveValue(String(project.issueStatuses[0]!.statusId));
+    await page.keyboard.press('j');
     expect(await savedStatus()).toBe(project.issueStatuses[0]!.statusId);
     await page.keyboard.press('Enter');
     await expect(dialog).toHaveCount(0);
