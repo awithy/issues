@@ -3,7 +3,7 @@ export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 export class ApiClient {
-  constructor(public baseUrl = '/api', public token?: string, private fetch: typeof globalThis.fetch = globalThis.fetch) {}
+  constructor(public baseUrl = '/api', public token?: string, private fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)) {}
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
     if (this.token) headers.set('Authorization', 'Bearer ' + this.token);
