@@ -187,6 +187,12 @@ export function App() {
           setSaveNotice({ text: route.issue === 'new' ? 'Created ' + issue.issueKey : 'Changes saved' });
           navigate(project.projectId, undefined, route.viewId, route.board);
         }}
+        onMoved={issue => {
+          setRevision(r => r + 1);
+          if (location.hash !== '#' + projectPath(project.projectId, route.viewId, route.issue, route.board)) return;
+          setSaveNotice({ text: 'Moved ' + route.issue + ' to ' + issue.issueKey });
+          location.replace('#' + projectPath(issue.projectId, undefined, issue.issueKey));
+        }}
         onDeleted={() => { setRevision(r => r + 1); navigate(project.projectId, undefined, route.viewId, route.board); }} />
         : <>
           <div className="page-heading"><div><div className="eyebrow">{project.key} / {view ? 'VIEW' : 'PROJECT'}</div><h1>{view?.title ?? project.title}</h1>{view && <p className="muted">A saved view of {project.title}.</p>}</div>

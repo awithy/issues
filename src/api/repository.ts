@@ -206,25 +206,34 @@ export class Repository {
       return this.issue(row!.issue_id, db);
     });
   }
+  private async lockIssueProjects(db: pg.PoolClient, ref: string | number, destinationId?: number) {
+    const initial = await this.issue(ref, db);
+    // One lock order for moves in either direction, shared with issue numbering and status writes.
+    await db.query('SELECT project_id FROM projects WHERE project_id=ANY($1::int[]) ORDER BY project_id FOR NO KEY UPDATE',
+      [destinationId === undefined ? [initial.projectId] : [initial.projectId, destinationId]]);
+    const current = await this.issue(ref, db);
+    if (current.issueId !== initial.issueId || current.projectId !== initial.projectId) {
+      throw new HttpError(409, 'The issue changed projects. Refresh and try again.');
+    }
+    return current;
+  }
+  private async nextStatusPriority(db: pg.PoolClient, projectId: number, statusId: number) {
+    const { rows: [row] } = await db.query<{ highest: number | null }>(
+      'SELECT max(priority) AS highest FROM issues WHERE project_id=$1 AND status_id=$2', [projectId, statusId]);
+    const priority = (row!.highest ?? -1) + 1;
+    if (priority > 2147483647) throw new HttpError(409, 'Priority limit reached');
+    return priority;
+  }
   async updateIssue(ref: string | number, input: UpdateIssueInput, username: string) {
     return transaction(this.pool, async db => {
       if (input.parentIssueId !== undefined) await this.lockParents(db);
-      const initial = await this.issue(ref, db);
-      await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR UPDATE', [initial.projectId]);
-      // Read again after the lock, so validation uses the latest saved parent and type.
-      const current = await this.issue(ref, db);
+      const current = await this.lockIssueProjects(db, ref);
       const project = await this.project(current.projectId, db);
       if (current.parentIssueId !== null && input.issueType !== undefined && input.issueType !== current.issueType && input.parentIssueId !== null) throw new HttpError(400, 'Remove the parent before changing a Sub-Task type (send parentIssueId: null with the new type)');
       await this.validateParent(db, input.issueType ?? current.issueType, input.parentIssueId === undefined ? current.parentIssueId : input.parentIssueId, current.issueId);
       if (input.statusId !== undefined && !project.issueStatuses.some(s => s.statusId === input.statusId)) throw new HttpError(400, 'Status does not belong to this project');
       if (input.statusId !== undefined && input.statusId !== current.status.statusId) {
-        const { rows: [row] } = await db.query<{ highest: number | null }>(
-          'SELECT max(priority) AS highest FROM issues WHERE project_id=$1 AND status_id=$2',
-          [current.projectId, input.statusId],
-        );
-        const priority = (row!.highest ?? -1) + 1;
-        if (priority > 2147483647) throw new HttpError(409, 'Priority limit reached');
-        input = { ...input, priority };
+        input = { ...input, priority: await this.nextStatusPriority(db, current.projectId, input.statusId) };
       }
       const columns: Record<string, string> = { title: 'title', description: 'description', notes: 'notes', statusId: 'status_id', priority: 'priority', blocked: 'blocked', labels: 'labels', assignee: 'assignee', issueType: 'issue_type', parentIssueId: 'parent_issue_id', resolutionDate: 'resolution_date', updatedAt: 'updated_at' };
       const values: unknown[] = [current.issueId];
@@ -237,9 +246,7 @@ export class Repository {
   }
   async adjustIssuePriority(ref: string | number, delta: -1 | 1, username: string) {
     return transaction(this.pool, async db => {
-      const initial = await this.issue(ref, db);
-      await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR UPDATE', [initial.projectId]);
-      const current = await this.issue(ref, db);
+      const current = await this.lockIssueProjects(db, ref);
       const priority = current.priority + delta;
       if (priority < 0) return current;
       const checkRange = (value: number) => {
@@ -274,9 +281,7 @@ export class Repository {
   }
   async moveIssue(ref: string | number, statusId: number, username: string, beforeIssueId?: number) {
     return transaction(this.pool, async db => {
-      const initial = await this.issue(ref, db);
-      await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR UPDATE', [initial.projectId]);
-      const current = await this.issue(ref, db);
+      const current = await this.lockIssueProjects(db, ref);
       const project = await this.project(current.projectId, db);
       if (!project.issueStatuses.some(s => s.statusId === statusId)) throw new HttpError(400, 'Status does not belong to this project');
       // Canonical status order, including issues hidden by filters or other board lanes.
@@ -305,9 +310,25 @@ export class Repository {
       return this.issue(current.issueId, db);
     });
   }
+  async transferIssue(ref: string | number, projectId: number, statusId: number, username: string) {
+    return transaction(this.pool, async db => {
+      const issue = await this.lockIssueProjects(db, ref, projectId);
+      if (issue.projectId === projectId) throw new HttpError(400, 'Choose a different destination project');
+      const destination = await this.project(projectId, db);
+      if (!destination.issueStatuses.some(s => s.statusId === statusId)) throw new HttpError(400, 'Status does not belong to the destination project');
+      const priority = await this.nextStatusPriority(db, projectId, statusId);
+      const { rows: [counter] } = await db.query<{ issue_number: number }>(
+        'UPDATE projects SET next_issue_number=next_issue_number+1 WHERE project_id=$1 AND next_issue_number<2147483647 RETURNING next_issue_number-1 AS issue_number', [projectId]);
+      if (!counter) throw new HttpError(409, 'Destination issue number limit reached');
+      await db.query('UPDATE issues SET project_id=$2, issue_number=$3, status_id=$4, priority=$5, updated_at=now() WHERE issue_id=$1',
+        [issue.issueId, projectId, counter.issue_number, statusId, priority]);
+      await this.recordProjectChange(db, username, issue.projectId, projectId);
+      return this.issue(issue.issueId, db);
+    });
+  }
   async deleteIssue(ref: string | number, username: string) {
     await transaction(this.pool, async db => {
-      const issue = await this.issue(ref, db);
+      const issue = await this.lockIssueProjects(db, ref);
       const result = await db.query('DELETE FROM issues WHERE issue_id=$1', [issue.issueId]);
       if (result.rowCount) await this.recordProjectChange(db, username, issue.projectId);
     });

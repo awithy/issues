@@ -129,6 +129,10 @@ export function createApp(options: { pool: pg.Pool; users: User[]; publicOrigin?
     const { statusId, beforeIssueId } = z.object({ statusId: id, beforeIssueId: id.optional() }).strict().parse(req.body);
     res.json(await repo.moveIssue(issueRef(req.params.ref), statusId, res.locals.username, beforeIssueId));
   });
+  router.post('/issues/:ref/transfer', async (req, res) => {
+    const { projectId, statusId } = z.object({ projectId: id, statusId: id }).strict().parse(req.body);
+    res.json(await repo.transferIssue(issueRef(req.params.ref), projectId, statusId, res.locals.username));
+  });
   router.delete('/issues/:ref', async (req, res) => { await repo.deleteIssue(issueRef(req.params.ref), res.locals.username); res.sendStatus(204); });
   router.put('/issues/:ref/links/:other', async (req, res) => { await repo.changeLink(issueRef(req.params.ref), issueRef(req.params.other), res.locals.username, true); res.sendStatus(204); });
   router.delete('/issues/:ref/links/:other', async (req, res) => { await repo.changeLink(issueRef(req.params.ref), issueRef(req.params.other), res.locals.username, false); res.sendStatus(204); });

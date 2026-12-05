@@ -62,6 +62,7 @@ export class ApiClient {
   updateIssue(id: number | string, data: UpdateIssueInput) { return this.changeIssueData<Issue>('/issues/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(data) }); }
   adjustIssuePriority(id: number | string, delta: -1 | 1) { return this.changeIssueData<Issue>('/issues/' + encodeURIComponent(id) + '/priority', { method: 'POST', body: JSON.stringify({ delta }) }); }
   moveIssue(id: number | string, statusId: number, beforeIssueId?: number) { return this.changeIssueData<Issue>('/issues/' + encodeURIComponent(id) + '/move', { method: 'POST', body: JSON.stringify({ statusId, beforeIssueId }) }); }
+  transferIssue(id: number | string, projectId: number, statusId: number) { return this.changeIssueData<Issue>('/issues/' + encodeURIComponent(id) + '/transfer', { method: 'POST', body: JSON.stringify({ projectId, statusId }) }); }
   deleteIssue(id: number | string) { return this.changeIssueData<void>('/issues/' + encodeURIComponent(id), { method: 'DELETE' }); }
   linkIssue(id: number | string, other: number | string) { return this.changeIssueData<void>('/issues/' + encodeURIComponent(id) + '/links/' + encodeURIComponent(other), { method: 'PUT' }); }
   unlinkIssue(id: number | string, other: number | string) { return this.changeIssueData<void>('/issues/' + encodeURIComponent(id) + '/links/' + encodeURIComponent(other), { method: 'DELETE' }); }

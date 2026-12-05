@@ -8,6 +8,7 @@ For architecture, data models, API contracts, authentication details, testing st
 
 - Projects and issues with keys such as `WEB-123`. The sidebar lists projects you’ve changed most recently first, followed by untouched projects alphabetically.
 - Global issue types: **Bug, Issue, Task, Sub-Task, Story**. Only Sub-Tasks have a parent, and a parent is required. Parent details list direct sub-tasks with bulk creation, inline status changes, links to edit, and deletion.
+- Move issues between projects from issue details or the CLI. Choose a destination status; the issue gets a new key and keeps its comments, attachments, links, and parent/sub-task relationships.
 - Undirected issue links, including across projects, visible from either issue.
 - Markdown comments on issues; paste images into Description, Notes, or comments to attach and embed them. Anyone can add or delete a comment; only its author can edit it.
 - Searchable issue table with pagination (100, 500, or 1000 items per page), status filters, clickable labels that add removable match-all filters, inline status changes, click or J/K row selection, Enter to open details, S to pick a status (↑/↓ then Enter selects the next issue after saving; Esc cancels), Shift+K/J to raise/lower priority (shifting conflicts within the same status), and sorting by Key, Type, Status, or Assignee (Status then numeric priority by default, in workflow order; lower priority numbers first).
@@ -111,6 +112,7 @@ issctl issue update WEB-1 --description-file ./description.md
 issctl issue update WEB-1 --labels "" --assignee ""
 
 issctl issue move WEB-1 --status ready --before WEB-3   # board-style placement
+issctl issue move WEB-3 --project API --status backlog  # move to an existing project
 issctl issue link WEB-1 WEB-2
 issctl issue links WEB-1
 issctl issue unlink WEB-2 WEB-1

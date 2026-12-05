@@ -258,6 +258,43 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     await assert.rejects(api.moveIssue(b.issueId, 2147483647), failure(400));
     await api.deleteProject(p.projectId);
   });
+  await t.test('transferring an issue changes its key but preserves its data and relationships', async () => {
+    const source = await api.createProject('Transfer source', 'ORIGIN');
+    const destination = await api.createProject('Transfer destination', 'TARGET');
+    const ready = destination.issueStatuses.find(s => s.title === 'ready')!;
+    const existing = await api.createIssue(destination.projectId, { title: 'Already there', statusId: ready.statusId, priority: 12, issueNumber: 50 });
+    const parent = await api.createIssue(source.projectId, { title: 'Parent' });
+    const moving = await api.createIssue(source.projectId, {
+      title: 'Moving', issueType: 'Sub-Task', parentIssueId: parent.issueId, priority: 7, blocked: true,
+      description: '**Context**', notes: 'More context', labels: ['transfer'], assignee: 'alice',
+      createdAt: '2025-01-01T12:00:00Z', resolutionDate: '2025-01-02T12:00:00Z',
+    });
+    const child = await api.createIssue(source.projectId, { title: 'Child', issueType: 'Sub-Task', parentIssueId: moving.issueId });
+    const comment = await api.addComment(moving.issueKey, 'Keep this comment');
+    await api.upload(moving.issueKey, new Blob([binary]), 'keep.dat');
+    await api.linkIssue(moving.issueKey, existing.issueKey);
+    const original = await api.issue(moving.issueKey);
+
+    await assert.rejects(bob.transferIssue(moving.issueKey, destination.projectId, moving.status.statusId), failure(400));
+    assert.deepEqual(await api.issue(moving.issueKey), original);
+
+    const moved = await bob.transferIssue(moving.issueKey, destination.projectId, ready.statusId);
+    assert.deepEqual(moved, { ...original, projectId: destination.projectId, issueKey: 'TARGET-51', status: ready, priority: 13, updatedAt: moved.updatedAt });
+    assert.ok(new Date(moved.updatedAt) > new Date(original.updatedAt));
+    assert.deepEqual(await api.issue(moved.issueId), moved);
+    await assert.rejects(api.issue(moving.issueKey), failure(404));
+    assert.deepEqual(await api.comments(moved.issueKey), [comment]);
+    assert.deepEqual(await api.subTasks(moved.issueKey), [child]);
+    assert.deepEqual(await api.subTasks(parent.issueKey), [moved]);
+    assert.equal((await api.issue(existing.issueKey)).linkedIssues[0]!.issueKey, moved.issueKey);
+    assert.deepEqual((await api.issues(destination.projectId)).map(i => i.issueKey), [existing.issueKey, moved.issueKey]);
+    assert.deepEqual((await bob.projects('recent')).slice(0, 2).map(p => p.projectId).sort(), [source.projectId, destination.projectId].sort());
+    assert.equal((await api.createIssue(destination.projectId, { title: 'Next in destination' })).issueKey, 'TARGET-52');
+    assert.equal((await api.createIssue(source.projectId, { title: 'Next in source' })).issueKey, 'ORIGIN-4');
+    await api.deleteIssue(child.issueId);
+    await api.deleteProject(destination.projectId);
+    await api.deleteProject(source.projectId);
+  });
   await t.test('priority adjustments swap neighbors and shift collision chains only within a project/status', async () => {
     const p = await api.createProject('Priority shortcuts', 'MOVE');
     const first = await api.createIssue(p.projectId, { title: 'First', priority: 1 });
@@ -657,7 +694,12 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
       assert.deepEqual(JSON.parse(await cli('--json', 'issue', 'links', created.issueKey)), []);
       const movedByCli = JSON.parse(await cli('--json', 'issue', 'move', child.issueKey, '--status', 'ready')) as Issue;
       assert.equal(movedByCli.status.title, 'ready');
-      await cli('issue', 'delete', child.issueKey, '--yes');
+      const destination = await api.createProject('CLI destination', 'CLIDEST');
+      const transferred = JSON.parse(await cli('--json', 'issue', 'move', child.issueKey, '--project', 'clidest', '--status', 'in progress')) as Issue;
+      assert.equal(transferred.issueKey, 'CLIDEST-1');
+      assert.equal(transferred.status.title, 'in progress');
+      assert.equal(transferred.issueId, child.issueId);
+      await cli('project', 'delete', destination.key, '--yes');
       assert.match(await cli('issue', 'list', 'CLI'), /From CLI/);
       const imported = JSON.parse(await cli('--json', 'issue', 'create', 'CLI', 'Imported from CLI', '--issue-number', '123', '--created-at', '2024-01-01T12:00:00Z', '--updated-at', '2024-02-01T12:00:00Z', '--resolution-date', '2024-02-01T12:00:00Z')) as Issue;
       assert.equal(imported.issueKey, 'CLI-123');

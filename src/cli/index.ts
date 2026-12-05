@@ -178,11 +178,20 @@ issueOptions(issues.command('update <issue>').option('--title <title>')).action(
   const client = await api(); const current = await client.issue(ref); const p = await client.project(current.projectId);
   showIssue(await client.updateIssue(ref, await input(options, p)));
 });
-issues.command('move <issue>').description('Move an issue to a status and position, renumbering priorities in that status')
-  .option('--status <name-or-id>', 'Destination status (default: current status)')
-  .option('--before <issue-key-or-id>', 'Place immediately before this issue (default: end of the status)')
+issues.command('move <issue>').description('Move an issue within its project or to another project')
+  .option('--project <key-or-id>', 'Move to this project and assign a new issue key')
+  .option('--status <name-or-id>', 'Destination status (required with --project; otherwise defaults to the current status)')
+  .option('--before <issue-key-or-id>', 'Place before this issue within the same project (default: end of the status)')
   .action(async (ref, options) => {
-    const client = await api(); const current = await client.issue(ref); const p = await client.project(current.projectId);
+    const client = await api();
+    if (options.project !== undefined) {
+      if (!options.status) throw new Error('Provide --status when moving to another project');
+      if (options.before !== undefined) throw new Error('--before cannot be used with --project');
+      const destination = await project(options.project);
+      showIssue(await client.transferIssue(ref, destination.projectId, statusId(destination, options.status)));
+      return;
+    }
+    const current = await client.issue(ref); const p = await client.project(current.projectId);
     const before = options.before === undefined ? undefined : (await client.issue(options.before)).issueId;
     showIssue(await client.moveIssue(current.issueId, options.status ? statusId(p, options.status) : current.status.statusId, before));
   });

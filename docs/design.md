@@ -18,7 +18,7 @@ Guiding principles:
 ### Scope
 
 - Create, view, rename, and permanently delete projects.
-- Create, list, edit, and permanently delete issues.
+- Create, list, edit, move between projects, and permanently delete issues.
 - Use global issue types and required parent relationships for Sub-Tasks.
 - Link any two distinct issues with an undirected relationship, including across projects.
 - View issues in a paginated table; search and filter by status.
@@ -32,7 +32,7 @@ Guiding principles:
 
 ### Non-goals
 
-V1 does not include signup, a user-management UI, roles, sprints, notifications, audit history, soft deletes, issue moves between projects, workflow transition rules, or real-time collaboration.
+V1 does not include signup, a user-management UI, roles, sprints, notifications, audit history, soft deletes, workflow transition rules, or real-time collaboration.
 
 ## 2. Architecture
 
@@ -107,7 +107,7 @@ Keeping the key immutable means renaming a project does not invalidate its issue
 
 The sidebar sorts the entire project list by the signed-in user's last change, newest first. Projects with no recorded change by that user come last, sorted case-insensitively by title, then by project key (also the tie-breakers for equal timestamps).
 
-The API upserts a single `project_activity` row per project and username in the same transaction as writes made through the web or CLI. This includes project creation and settings, saved views, issues, comments, attachments, and link changes (both projects for a cross-project link). Reads, failed mutations, and idempotent retries that make no write do not count. The activity timestamp reflects when the change was made, not an issue's potentially imported timestamps. Activity isn't backfilled; deleting a project removes its activity rows.
+The API upserts a single `project_activity` row per project and username in the same transaction as writes made through the web or CLI. This includes project creation and settings, saved views, issues, comments, attachments, link changes, and issue transfers (both projects for a cross-project link or transfer). Reads, failed mutations, and idempotent retries that make no write do not count. The activity timestamp reflects when the change was made, not an issue's potentially imported timestamps. Activity isn't backfilled; deleting a project removes its activity rows.
 
 The web app fetches the personal order on load and refreshes it after successful writes without switching the active project. The default API list, CLI project list, and keyboard project picker keep their existing project-ID order.
 
@@ -163,8 +163,8 @@ Issue listings accept `viewId`, resolve its saved filters on the server, and app
 | Field | Storage / behavior |
 | --- | --- |
 | `issueId` | Integer identity primary key, independent of the human-readable key. |
-| `projectId` | Owning project; immutable in v1. |
-| `issueNumber` | Per-project number, unique together with `projectId`; optionally supplied on creation, otherwise allocated automatically. Immutable after creation. |
+| `projectId` | Owning project; changes only on transfer. |
+| `issueNumber` | Per-project number, unique together with `projectId`; optionally supplied on creation, otherwise allocated automatically. Reassigned on transfer. |
 | `issueKey` | Computed from project key and issue number, e.g. `WEB-123`; not separately stored. |
 | `title` | Required text; up to 300 characters. |
 | `issueType` | `IssueType` is a string; stored as `issue_type`. Global allowed values: Bug, Issue, Task, Sub-Task, Story. Defaults to Issue. |
@@ -189,7 +189,7 @@ A saved Sub-Task must always have a parent. To convert it to another type, expli
 
 Priority is a manual ordering value, not a global urgency rank. Status sorting compares workflow position first, then priority ascending, then issue number descending. Reversing status sorting reverses only workflow order, not priority order. Other explicit sorts do not use priority, and there is no standalone priority sort. Changing status assigns one more than the highest priority in the destination status within the same project, or `0` if it is empty. This overrides any priority supplied in the same update and includes all destination issues regardless of parent, filters, or pagination. Sending the current status or changing only the parent preserves priority unless it is explicitly edited. Values need not be unique and ordinary create/update operations do not renumber other issues. The issue-table priority shortcuts are an explicit exception: Shift+K decreases the selected priority by one (raises it), and Shift+J increases it by one (lowers it). Conflicts at the destination shift one step in the opposite direction, continuing through occupied values until a gap; all ties at an occupied value shift together. The selected issue is excluded from collision checks, so priorities 1, 2, 3 normally swap neighbors. This applies to all issues in the same project and status, regardless of parent, filters, saved view, or pagination. Other statuses/projects and values beyond the first gap are unchanged. In the web hierarchy, the same status/priority order applies among roots and among sibling Sub-Tasks. Only same-status parent/child pairs are grouped, so nesting cannot pull a Sub-Task into a different status section.
 
-Board moves are the other exception. `POST /issues/:ref/move` takes `{ statusId, beforeIssueId? }`, locks the project, and reads the destination status's full order (all issues in that project and status, regardless of filters, lanes, or parent), sorted by priority then descending issue number. It removes the moved issue, inserts it immediately before `beforeIssueId` (or at the end), and renumbers that status densely as `0…n-1`. Dense renumbering makes drops between tied priorities exact. Only rows whose priority actually changes are written, and only the moved issue's `updatedAt` advances; displaced issues keep their timestamps. The source status is not renumbered. A move to the current position is a no-op. A `beforeIssueId` that is not in the destination status (for example, from a stale board) returns `409` without changes.
+Board moves use a separate ordering operation. `POST /issues/:ref/move` takes `{ statusId, beforeIssueId? }`, locks the project, and reads the destination status's full order (all issues in that project and status, regardless of filters, lanes, or parent), sorted by priority then descending issue number. It removes the moved issue, inserts it immediately before `beforeIssueId` (or at the end), and renumbers that status densely as `0…n-1`. Dense renumbering makes drops between tied priorities exact. Only rows whose priority actually changes are written, and only the moved issue's `updatedAt` advances; displaced issues keep their timestamps. The source status is not renumbered. A move to the current position is a no-op. A `beforeIssueId` that is not in the destination status (for example, from a stale board) returns `409` without changes.
 
 ### Issue links
 
@@ -263,7 +263,13 @@ The update locks the project row. Concurrent creations within a project serializ
 
 Creation may instead supply an explicit `issueNumber`. In the same transaction, the project counter is updated to `GREATEST(next_issue_number, issueNumber + 1)` and the issue is inserted with that number. This takes the same project-row lock as automatic numbering and never moves the counter backwards. An occupied number returns `409` without changing the existing issue or counter. Explicit numbers must be integers from 1 to 2,147,483,646, leaving room for the next-number counter in its PostgreSQL integer column. Internal `issueId` values remain database-generated and independent of per-project numbers.
 
-Deleting a committed issue does not decrement the counter, so automatic allocation never reuses its number within that surviving project. Explicit creation can fill any currently unoccupied number, including a previously deleted one; there is no deleted-number registry. API issue routes accept either an internal issue ID or a key such as `WEB-123`.
+Deleting or transferring an issue does not decrement the source counter, so automatic allocation never reuses its number within that surviving project. Explicit creation can fill any currently unoccupied number; there is no reserved-number registry. API issue routes accept either an internal issue ID or a key such as `WEB-123`.
+
+### Moving between projects
+
+A transfer requires a different project and an explicit status in that project. It locks both projects in ascending ID order, allocates the next destination issue number, and puts the issue at the end of the chosen status (maximum priority plus one, or `0` if empty). Both projects get an activity entry in the same transaction. Issue updates, board moves, priority changes, and deletions re-read the issue after locking so a concurrent transfer cannot make them write under the wrong project lock.
+
+The transfer updates the existing issue row, preserving its internal ID, content, creation and resolution dates, comments, attachments, links, and parent/child relationships. Only the selected issue changes projects. Related sub-tasks keep their own project, key, and status. The human-readable key changes; there is no redirect from the old key, and literal Markdown references are not rewritten.
 
 ### Issue timestamps and resolution date
 
@@ -367,6 +373,7 @@ The API is rooted at `/api`. Request and response bodies are JSON except attachm
 | GET | `/issues/:id-or-key/sub-tasks` | List all direct sub-tasks across statuses and projects. |
 | PATCH | `/issues/:id-or-key` | Update issue fields. |
 | POST | `/issues/:id-or-key/move` | Set status and position with `{ statusId, beforeIssueId? }`, densely renumbering the destination status; returns the moved issue. |
+| POST | `/issues/:id-or-key/transfer` | Move to another project with `{ projectId, statusId }`; returns the issue with its new key. |
 | POST | `/issues/:id-or-key/priority` | Adjust priority by `{ delta: -1 }` or `{ delta: 1 }`, atomically shifting conflicts; returns the selected issue. |
 | DELETE | `/issues/:id-or-key` | Permanently delete an issue, its attachments, and its links. |
 | PUT | `/issues/:id-or-key/links/:other-id-or-key` | Ensure an undirected link exists; no request body. |
@@ -444,6 +451,7 @@ Its main surfaces are:
 - **Bulk sub-task creation:** a far-right Sub-Task icon button (labeled “Add sub-tasks” for accessibility) on every issue row opens a dialog for that parent. Each trimmed, non-empty line becomes a Sub-Task in the same project, with the parent preselected; all titles are validated against the 300-character limit before creation. Status defaults to the project’s “In Design” status (case-insensitive), then “design” for older workflows, then its first status if neither exists; the dialog allows choosing another status. Creation uses sequential calls to the existing issue endpoint, not an atomic batch. If a request fails, successful sub-tasks remain saved and only the remaining titles are kept for retry. The table refreshes after successful creations, retaining its filters and pagination; new sub-tasks of matching parents stay visible regardless of status, but those excluded by search, labels, or issue types stay hidden. Closing is disabled while creating.
 - **Quick issue creation:** + Create issue (or N on an issue list) opens a modal with Title focused, Issue type defaulting to Issue, and optional Markdown Description. Enter in Title or Ctrl+Enter/Command+Enter from the form submits; Esc cancels. Creation uses project defaults for omitted fields, refreshes the current list without changing its filters or page, and confirms the new issue key. More options carries the draft into the full editor and is required for Sub-Tasks so a parent can be selected.
 - **Issue detail editor:** explicit save for title, type, parent, Description, Notes, status, integer priority, blocked flag, labels, assignee, and resolution date (shown/edited in local time, including milliseconds). Checked issues display a Blocked badge by their title in project tables, saved views, and sub-task lists. The flag does not affect sorting, filtering, or completion counts. Parent selection includes issues across projects. Creating an issue or saving edits (via the form or Ctrl+S/Command+S) returns to the same project table or saved view and shows a brief confirmation. Failed saves leave the editor and draft open. Esc returns to the issue table, including when an editor field is focused, with the same unsaved-change behavior as Back to issues. An open dialog or label suggestion list handles Esc first without leaving the issue. Labels appear as removable chips. Enter adds the typed label, or selects a suggestion highlighted with the arrow keys; entering or pasting comma-separated labels adds them together. Suggestions match case-insensitively against labels used in the project, excluding exact labels already selected. Labels retain their case, and Save includes any text still in the label input.
+- **Move issue:** from a saved issue, choose another project and one of its statuses. The dialog warns that only saved changes are moved. On success, the editor opens under the destination project and new key; on failure, the dialog stays open.
 - **Sub-tasks section:** saved issues show all direct children with key/title links, inline status selection, priority, assignee, and confirmed permanent deletion. Cross-project children use their own project’s statuses and detail routes. Add sub-tasks reuses the bulk creation dialog with the current issue as parent and creates children in its project. Creation, status changes, and deletion persist immediately and refresh only the child list, preserving unsaved parent editor fields. Open a child to edit other properties, reparent it, or convert its type; its existing View parent link returns to the parent’s refreshed detail page. Unsaved new issues show a create-first hint.
 - **Markdown fields:** independent Write/Preview controls using `react-markdown` and `remark-gfm`; raw HTML is not rendered.
 - **Pasted images:** pasting clipboard images into Description, Notes, or a comment textarea (new or editing) uploads each as an ordinary issue attachment named `pasted-image-<UTC timestamp>.<ext>` and inserts `![name](/api/attachments/<id>)` at the cursor. A unique `![Uploading image N…]()` placeholder holds the position during upload, so typing continues meanwhile; failures remove it and show an error. Comment posting waits for uploads; issue Save does not. Unsaved new issues reject image pastes with a create-first hint. Rendered Markdown (fields and comments) rewrites `/api/attachments/<id>` image sources to `?preview=1`, so pasted and Jira-imported images display inline under the raster-only preview rules. Removing the Markdown reference does not delete the attachment.
@@ -462,7 +470,7 @@ For reverse proxies requiring mTLS, `--client-cert` / `--client-key` select a PE
 
 Project arguments accept a key or ID. Issue arguments accept a key or ID. `issue create --issue-number <number>` sets an explicit per-project number; this option is not available on update and is not exposed in the web editor. `--created-at` applies only to creation. `--updated-at` applies to create/update and overrides the update timestamp with an ISO 8601 timestamp with timezone; it can be used alone for timestamp finalization. `--resolution-date` applies to create/update and accepts an ISO 8601 timestamp with timezone or an empty string to clear. `issue show` includes creation, update, and resolution timestamps. Status arguments accept a name or ID, resolved from the project’s API response. `issue types` lists the global types; `--issue-type` sets a type and `--parent` resolves an issue key or ID. Converting a Sub-Task requires `--parent ""` together with the new type. Description and Notes can be supplied inline or read from local Markdown files. Status configuration can be supplied as a JSON array, preserving existing IDs.
 
-`issue move <issue> [--status <name-or-id>] [--before <issue>]` uses the board move endpoint: the status defaults to the current one and the position to the end.
+`issue move <issue> [--status <name-or-id>] [--before <issue>]` uses the board move endpoint: the status defaults to the current one and the position to the end. To move across projects, use `issue move <issue> --project <key-or-id> --status <name-or-id>`. This returns the new key and does not accept `--before`.
 
 `issue link <issue> <other-issue>` adds an undirected link; `issue links <issue>` lists linked summaries, and `issue unlink <issue> <other-issue>` removes a link from either end without confirmation or issue deletion. `issue show` also includes linked issues. Both endpoints accept an issue key or ID.
 
@@ -550,7 +558,7 @@ Primary coverage includes:
 - Exact binary attachment round trips and permanent deletion.
 - Comments added, edited and deleted by different users, with edits restricted to the author.
 - Concurrent issue creation with unique numbering and no automatic reuse after deletion.
-- Explicit issue numbers through the API and CLI, concurrent creation, counter advancement, duplicate rejection, and prevention of renumbering.
+- Explicit issue numbers through the API and CLI, concurrent creation, counter advancement, duplicate rejection, and rejection of renumbering in issue patches.
 - Supplied creation/update timestamps, unchanged timestamps after link/file operations, normal update timestamps on edits, and resolution-date creation, editing and clearing through API/CLI/web.
 - Project/issue cascading deletes.
 - CLI login, output, edits, file operations, status configuration, and deletes.

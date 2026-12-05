@@ -8,15 +8,16 @@ import { IssueLinks } from './IssueLinks';
 import { IssueComments } from './IssueComments';
 import { IssueSubTasks } from './IssueSubTasks';
 import { ImageAttachments } from './ImageAttachments';
+import { MoveIssue } from './MoveIssue';
 import type { IssueDraft } from './QuickCreateIssue';
 const saveShortcut = { 'aria-keyshortcuts': 'Control+S Meta+S' };
 function localDateTime(value: string) {
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
 }
-export function IssueDetail({ api, username, project, projects, issueKey, draft, onBack, onSaved, onDeleted }: {
+export function IssueDetail({ api, username, project, projects, issueKey, draft, onBack, onSaved, onMoved, onDeleted }: {
   api: ApiClient; username: string; project: Project; projects: Project[]; issueKey?: string; draft?: IssueDraft; onBack: () => void;
-  onSaved: (issue: Issue) => void; onDeleted: () => void;
+  onSaved: (issue: Issue) => void; onMoved: (issue: Issue) => void; onDeleted: () => void;
 }) {
   const [issue, setIssue] = useState<Issue>();
   const [title, setTitle] = useState(draft?.title ?? '');
@@ -36,6 +37,7 @@ export function IssueDetail({ api, username, project, projects, issueKey, draft,
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(!!issueKey);
   const [busy, setBusy] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [error, setError] = useState('');
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -90,10 +92,12 @@ export function IssueDetail({ api, username, project, projects, issueKey, draft,
       onSaved(result);
     });
   }
+  const destinations = projects.filter(p => p.projectId !== issue?.projectId);
   return <section className="issue-detail">
     <button className="back-link" onClick={onBack} aria-keyshortcuts="Escape" title="Back to issues (Esc)">← Back to issues</button>
     <div className="page-heading"><div><div className="eyebrow">{project.key}{!issueKey && ' / NEW ISSUE'}</div><h1>{issue?.issueKey ?? issueKey ?? 'Create issue'}</h1></div>
       {issue && <div className="heading-actions">
+        {!!destinations.length && <button type="button" className="secondary" disabled={busy} onClick={() => setMoving(true)}>Move issue</button>}
         <button type="button" className="danger ghost" disabled={busy} onClick={() => {
           if (confirm('Permanently delete ' + issue.issueKey + ' and all its attachments? This cannot be undone.')) void run(async () => { await api.deleteIssue(issue.issueId); onDeleted(); });
         }}>Delete issue</button>
@@ -161,5 +165,6 @@ export function IssueDetail({ api, username, project, projects, issueKey, draft,
       </section>
       <ImageAttachments api={api} attachments={attachments} />
     </>}
+    {issue && moving && <MoveIssue api={api} issue={issue} projects={destinations} onClose={() => setMoving(false)} onMoved={onMoved} />}
   </section>;
 }
