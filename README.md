@@ -9,7 +9,7 @@ For architecture, data models, API contracts, authentication details, testing st
 - Projects and issues with keys such as `WEB-123`.
 - Global issue types: **Bug, Issue, Task, Sub-Task, Story, Idea**. Only Sub-Tasks have a parent, and a parent is required. Parent details list direct sub-tasks with bulk creation, inline status changes, links to edit, and deletion.
 - Undirected issue links, including across projects, visible from either issue.
-- Markdown comments on issues. Anyone can add or delete a comment; only its author can edit it.
+- Markdown comments on issues; paste images into Description, Notes, or comments to attach and embed them. Anyone can add or delete a comment; only its author can edit it.
 - Searchable issue table with pagination (100, 500, or 1000 items per page), status filters, clickable labels that add removable match-all filters, inline status changes, click or J/K row selection, Enter to open details, S to pick a status (↑/↓ then Enter selects the next issue after saving; Esc cancels), Shift+K/J to raise/lower priority (shifting conflicts within the same status), and sorting by Key, Type, Status, or Assignee (Status then numeric priority by default, in workflow order; lower priority numbers first).
 - Shared saved views under each project, filtering by labels (match all), statuses (match any), and issue types (match any).
 - Integer issue priority (default **0**), ordering within a status and among sibling Sub-Tasks; never ranking across statuses.

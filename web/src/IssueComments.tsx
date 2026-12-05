@@ -1,19 +1,21 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import type { ApiClient } from '../../src/shared/client';
-import type { IssueComment } from '../../src/shared/types';
+import type { Attachment, IssueComment } from '../../src/shared/types';
 import { ErrorNotice, message } from './ui';
+import { Markdown, useImagePaste } from './markdown';
 import './issueComments.css';
 
 /** Comments persist immediately, independently of unsaved issue edits. */
-export function IssueComments({ api, issueId, username }: { api: ApiClient; issueId: number; username: string }) {
+export function IssueComments({ api, issueId, username, onUploaded }: { api: ApiClient; issueId: number; username: string; onUploaded?: (attachment: Attachment) => void }) {
   const [comments, setComments] = useState<IssueComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ commentId: number; body: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const paste = { api, issueId, onUploaded };
+  const draftImages = useImagePaste(paste, draft, setDraft, setError);
+  const editImages = useImagePaste(paste, editing?.body ?? '', body => setEditing(previous => previous && { ...previous, body }), setError);
   useEffect(() => {
     let active = true;
     api.comments(issueId).then(list => { if (active) setComments(list); })
@@ -27,12 +29,12 @@ export function IssueComments({ api, issueId, username }: { api: ApiClient; issu
   }
   function add(event?: FormEvent) {
     event?.preventDefault();
-    if (busy || !draft.trim()) return;
+    if (busy || draftImages.uploading || !draft.trim()) return;
     void run(async () => { const comment = await api.addComment(issueId, draft); setComments(previous => [...previous, comment]); setDraft(''); });
   }
   function saveEdit(event?: FormEvent) {
     event?.preventDefault();
-    if (busy || !editing?.body.trim()) return;
+    if (busy || editImages.uploading || !editing?.body.trim()) return;
     void run(async () => {
       const updated = await api.updateComment(editing.commentId, editing.body);
       setComments(previous => previous.map(c => c.commentId === updated.commentId ? updated : c)); setEditing(undefined);
@@ -43,7 +45,7 @@ export function IssueComments({ api, issueId, username }: { api: ApiClient; issu
   };
   return <section className="attachments card issue-comments" aria-labelledby="issue-comments-heading">
     <h3 id="issue-comments-heading">Comments <span className="count">{comments.length}</span></h3>
-    <p className="muted small">Comments support Markdown and are saved immediately. Only the author can edit a comment; anyone can delete it.</p>
+    <p className="muted small">Comments support Markdown and pasted images, and are saved immediately. Only the author can edit a comment; anyone can delete it.</p>
     <ErrorNotice error={error} />
     {loading ? <p className="muted">Loading comments…</p> : !comments.length ? <p className="muted">No comments yet.</p> : <ol className="comment-list">
       {comments.map(comment => <li key={comment.commentId} className="comment" aria-label={'Comment by ' + comment.author}>
@@ -61,23 +63,23 @@ export function IssueComments({ api, issueId, username }: { api: ApiClient; issu
         </div>
         {editing?.commentId === comment.commentId ? <form onSubmit={saveEdit}>
           <textarea autoFocus aria-label="Edit comment" rows={4} maxLength={100000} value={editing.body}
-            onChange={event => setEditing({ ...editing, body: event.target.value })}
+            onChange={event => setEditing({ ...editing, body: event.target.value })} onPaste={editImages.onPaste}
             onKeyDown={event => {
               // Esc cancels this edit rather than leaving the issue.
               if (event.key === 'Escape') { event.preventDefault(); setEditing(undefined); }
               else submitOnCtrlEnter(saveEdit)(event);
             }} />
           <div className="comment-actions">
-            <button className="primary" disabled={busy || !editing.body.trim()}>Save comment</button>
+            <button className="primary" disabled={busy || editImages.uploading || !editing.body.trim()}>Save comment</button>
             <button type="button" className="ghost" disabled={busy} onClick={() => setEditing(undefined)}>Cancel</button>
           </div>
-        </form> : <div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{comment.body}</ReactMarkdown></div>}
+        </form> : <div className="markdown"><Markdown>{comment.body}</Markdown></div>}
       </li>)}
     </ol>}
     <form onSubmit={add} className="comment-form">
       <textarea aria-label="New comment" rows={4} maxLength={100000} placeholder="Add a comment… (Ctrl+Enter to post)" value={draft}
-        onChange={event => setDraft(event.target.value)} onKeyDown={submitOnCtrlEnter(add)} />
-      <button className="secondary" disabled={busy || !draft.trim()}>Add comment</button>
+        onChange={event => setDraft(event.target.value)} onPaste={draftImages.onPaste} onKeyDown={submitOnCtrlEnter(add)} />
+      <button className="secondary" disabled={busy || draftImages.uploading || !draft.trim()}>{draftImages.uploading ? 'Uploading image…' : 'Add comment'}</button>
     </form>
   </section>;
 }

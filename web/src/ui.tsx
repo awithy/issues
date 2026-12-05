@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { Markdown, useImagePaste, type ImagePasteTarget } from './markdown';
 export const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 export function ErrorNotice({ error }: { error: string }) { return error ? <div className="error" role="alert">{error}</div> : null; }
 export function Modal({ title, children, onClose, className, busy = false, dismissOnBackdrop = false }: { title: string; children: ReactNode; onClose: () => void; className?: string; busy?: boolean; dismissOnBackdrop?: boolean }) {
@@ -20,14 +19,18 @@ export function Modal({ title, children, onClose, className, busy = false, dismi
     {children}
   </dialog>;
 }
-export function MarkdownField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function MarkdownField({ label, value, onChange, paste }: { label: string; value: string; onChange: (value: string) => void; paste?: ImagePasteTarget }) {
   const [preview, setPreview] = useState(false);
+  const [error, setError] = useState('');
+  const images = useImagePaste(paste, value, onChange, setError);
   return <div className="markdown-field">
     <div className="field-heading"><label htmlFor={label}>{label}</label><div className="tabs">
       <button type="button" className={!preview ? 'active' : ''} onClick={() => setPreview(false)}>Write<span className="sr-only"> {label}</span></button>
       <button type="button" className={preview ? 'active' : ''} onClick={() => setPreview(true)}>Preview<span className="sr-only"> {label}</span></button>
     </div></div>
-    {preview ? <div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{value || '*Nothing here yet.*'}</ReactMarkdown></div>
-      : <textarea id={label} value={value} onChange={event => onChange(event.target.value)} rows={8} placeholder={label + ' supports Markdown…'} />}
+    <ErrorNotice error={error} />
+    {preview ? <div className="markdown"><Markdown>{value || '*Nothing here yet.*'}</Markdown></div>
+      : <textarea id={label} value={value} onChange={event => onChange(event.target.value)} onPaste={event => { setError(''); images.onPaste(event); }} rows={8} placeholder={label + ' supports Markdown…'} />}
+    {images.uploading && <p className="muted small">Uploading image…</p>}
   </div>;
 }

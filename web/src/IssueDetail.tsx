@@ -75,6 +75,8 @@ export function IssueDetail({ api, username, project, projects, issueKey, draft,
     return () => { active = false; };
   }, [api, issueType]);
   const parent = parents.find(p => p.issueId === parentIssueId);
+  const addAttachment = (attachment: Attachment) => setAttachments(previous => [...previous, attachment]);
+  const paste = { api, issueId: issue?.issueId, onUploaded: addAttachment };
   async function run(work: () => Promise<void>) {
     setBusy(true); setError('');
     try { await work(); } catch (error) { setError(message(error)); } finally { setBusy(false); }
@@ -103,8 +105,8 @@ export function IssueDetail({ api, username, project, projects, issueKey, draft,
       <form id={formId} ref={formRef} onSubmit={save}>
         <div className="detail-layout"><div className="detail-main">
           <label className="field">Title<input autoFocus={!issueKey} required maxLength={300} value={title} onChange={event => setTitle(event.target.value)} placeholder="What needs to happen?" /></label>
-          <MarkdownField label="Description" value={description} onChange={setDescription} />
-          <MarkdownField label="Notes" value={notes} onChange={setNotes} />
+          <MarkdownField label="Description" value={description} onChange={setDescription} paste={paste} />
+          <MarkdownField label="Notes" value={notes} onChange={setNotes} paste={paste} />
         </div><aside className="detail-meta card">
           <h3>Properties</h3>
           <label className="field">Issue type<select aria-label="Issue type" value={issueType} disabled={issueType === 'Sub-Task' && parentIssueId !== null} onChange={event => setIssueType(event.target.value)}>
@@ -130,14 +132,14 @@ export function IssueDetail({ api, username, project, projects, issueKey, draft,
           <p className="muted small">Any status can move to any other status.</p>
         </aside></div>
         <div className="save-bar"><button className="primary" disabled={busy} {...saveShortcut} title={issueKey ? 'Save changes (Ctrl+S / ⌘S)' : 'Create issue (Ctrl+S / ⌘S)'}>{busy ? 'Working…' : issue ? 'Save changes' : 'Create issue'}</button>
-          <span className="muted small">Description and Notes support Markdown.</span>
+          <span className="muted small">Description and Notes support Markdown and pasted images.</span>
         </div>
       </form>
       {issue ? <IssueSubTasks api={api} issue={issue} project={project} projects={projects} />
         : <section className="attachments card"><h3>Sub-tasks</h3><p className="muted">Create the issue before adding sub-tasks.</p></section>}
       {issue ? <IssueLinks api={api} issue={issue} onChanged={linkedIssues => setIssue(previous => previous ? { ...previous, linkedIssues } : previous)} />
         : <section className="attachments card"><h3>Linked issues</h3><p className="muted">Create the issue before linking other issues.</p></section>}
-      {issue ? <IssueComments api={api} issueId={issue.issueId} username={username} />
+      {issue ? <IssueComments api={api} issueId={issue.issueId} username={username} onUploaded={addAttachment} />
         : <section className="attachments card"><h3>Comments</h3><p className="muted">Create the issue before adding comments.</p></section>}
       <section className="attachments card"><div className="field-heading"><h3>Attachments <span className="count">{attachments.length}</span></h3>
         {issue && <label className={'button secondary ' + (busy ? 'disabled' : '')}>Attach files<input className="sr-only" type="file" multiple aria-label="Attach files" disabled={busy} onChange={event => {
@@ -145,7 +147,7 @@ export function IssueDetail({ api, username, project, projects, issueKey, draft,
           void run(async () => {
             for (const file of files) {
               const result = await api.upload(issue.issueId, file, file.name);
-              setAttachments(previous => [...previous, result]);
+              addAttachment(result);
             }
           });
         }} /></label>}

@@ -1520,3 +1520,36 @@ test('issue comments: add, edit own, delete any, and keep unsaved issue edits', 
   await expect(comments.getByRole('listitem', { name: 'Comment by alice' })).toContainText('Edited comment');
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
+
+test('pasted images upload as attachments and render in Notes and comments', async ({ page }) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Pasted images', key: 'PST' } })).json() as Project;
+  const issue = await (await page.request.post(url + '/api/projects/' + project.projectId + '/issues', { data: { title: 'Paste here' } })).json() as Issue;
+  await page.goto(url + '/#/projects/' + project.projectId + '/issues/' + issue.issueKey);
+  const paste = (textbox: ReturnType<typeof page.getByRole>) => textbox.evaluate(async element => {
+    const canvas = document.createElement('canvas'); canvas.width = 40; canvas.height = 20;
+    const blob = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!), 'image/png'));
+    const data = new DataTransfer(); data.items.add(new File([blob], 'image.png', { type: 'image/png' }));
+    (element as HTMLTextAreaElement).focus();
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const imageMarkdown = /!\[pasted-image-[\d-]+\.png\]\(\/api\/attachments\/\d+\)/;
+  const notes = page.getByRole('textbox', { name: 'Notes', exact: true });
+  await notes.fill('See: ');
+  await paste(notes);
+  await expect(notes).toHaveValue(new RegExp('^See: ' + imageMarkdown.source + '$'));
+  await expect(page.locator('.attachment-list li')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Preview Notes', exact: true }).click();
+  const notesImage = page.locator('.markdown-field .markdown img');
+  await expect.poll(() => notesImage.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBe(40);
+
+  const comments = page.getByRole('region', { name: /Comments/ });
+  const newComment = comments.getByRole('textbox', { name: 'New comment' });
+  await paste(newComment);
+  await expect(newComment).toHaveValue(new RegExp('^' + imageMarkdown.source + '$'));
+  await comments.getByRole('button', { name: 'Add comment', exact: true }).click();
+  const commentImage = comments.getByRole('listitem', { name: 'Comment by alice' }).getByRole('img');
+  await expect.poll(() => commentImage.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBe(40);
+  await expect(page.locator('.attachment-list li')).toHaveCount(2);
+  await page.request.delete(url + '/api/projects/' + project.projectId);
+});
