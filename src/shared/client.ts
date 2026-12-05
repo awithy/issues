@@ -29,6 +29,7 @@ export class ApiClient {
   createView(projectId: number, data: ViewInput) { return this.request<ProjectView>('/projects/' + projectId + '/views', { method: 'POST', body: JSON.stringify(data) }); }
   updateView(projectId: number, viewId: number, data: Partial<ViewInput>) { return this.request<ProjectView>('/projects/' + projectId + '/views/' + viewId, { method: 'PATCH', body: JSON.stringify(data) }); }
   deleteView(projectId: number, viewId: number) { return this.request<void>('/projects/' + projectId + '/views/' + viewId, { method: 'DELETE' }); }
+  projectLabels(projectId: number) { return this.request<string[]>('/projects/' + projectId + '/labels'); }
   private issueQuery(filters: IssueFilters) {
     const query = new URLSearchParams();
     if (filters.statusId) query.set('statusId', String(filters.statusId));

@@ -3,6 +3,7 @@ import { ApiClient } from '../../src/shared/client';
 import type { Attachment, Issue, IssueInput, IssueType, Project } from '../../src/shared/types';
 import { ISSUE_TYPES } from '../../src/shared/types';
 import { ErrorNotice, MarkdownField, message } from './ui';
+import { IssueLabelField, mergeLabels } from './IssueLabelField';
 import { IssueLinks } from './IssueLinks';
 import { IssueSubTasks } from './IssueSubTasks';
 import { ImageAttachments } from './ImageAttachments';
@@ -27,7 +28,8 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
   const [statusId, setStatusId] = useState(project.issueStatuses[0].statusId);
   const [priority, setPriority] = useState('0');
   const [blocked, setBlocked] = useState(false);
-  const [labels, setLabels] = useState('');
+  const [labels, setLabels] = useState<string[]>([]);
+  const [labelDraft, setLabelDraft] = useState('');
   const [assignee, setAssignee] = useState('');
   const [resolutionDate, setResolutionDate] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -58,7 +60,7 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
       if (!active) return;
       setIssue(data); setTitle(data.title); setDescription(data.description); setNotes(data.notes);
       setIssueType(data.issueType); setParentIssueId(data.parentIssueId); setBlocked(data.blocked ?? false);
-      setPriority(String(data.priority)); setStatusId(data.status.statusId); setLabels(data.labels.join(', ')); setAssignee(data.assignee); setAttachments(data.attachments); setResolutionDate(data.resolutionDate);
+      setPriority(String(data.priority)); setStatusId(data.status.statusId); setLabels([...new Set(data.labels)]); setAssignee(data.assignee); setAttachments(data.attachments); setResolutionDate(data.resolutionDate);
     }).catch(error => { if (active) setError(message(error)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [api, issueKey]);
@@ -79,7 +81,7 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     await run(async () => {
-      const data: IssueInput = { title, issueType, parentIssueId, description, notes, statusId, priority: Number(priority), assignee, resolutionDate, labels: labels.split(',').map(label => label.trim()).filter(Boolean) };
+      const data: IssueInput = { title, issueType, parentIssueId, description, notes, statusId, priority: Number(priority), assignee, resolutionDate, labels: mergeLabels(labels, labelDraft) };
       if (blocked !== (issue?.blocked ?? false)) data.blocked = blocked;
       const result = issue ? await api.updateIssue(issue.issueId, data) : await api.createIssue(project.projectId, data);
       onSaved(result);
@@ -121,7 +123,7 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
           <label className="field field-checkbox"><input type="checkbox" checked={blocked} onChange={event => setBlocked(event.target.checked)} />Blocked</label>
           <label className="field">Priority<input aria-label="Priority" type="number" required step="1" min={-2147483648} max={2147483647} value={priority} onChange={event => setPriority(event.target.value)} /><small>Lower numbers come first within a status. Default: 0. Changing status assigns the next priority at the end of that status.</small></label>
           <label className="field">Assignee<input value={assignee} onChange={event => setAssignee(event.target.value)} placeholder="Name or username" maxLength={300} /></label>
-          <label className="field">Labels<input aria-label="Labels" value={labels} onChange={event => setLabels(event.target.value)} placeholder="frontend, urgent" /><small>Separate labels with commas.</small></label>
+          <IssueLabelField api={api} projectId={project.projectId} labels={labels} onLabelsChange={setLabels} draft={labelDraft} onDraftChange={setLabelDraft} />
           <label className="field">Resolution date<input aria-label="Resolution date" type="datetime-local" step="0.001" value={resolutionDate ? localDateTime(resolutionDate) : ''} onChange={event => setResolutionDate(event.target.value ? new Date(event.target.value).toISOString() : null)} /><small>Local time. Independent of status; clear to remove.</small></label>
           {issue && <p className="muted small">Created {new Date(issue.createdAt).toLocaleDateString()}<br />Updated {new Date(issue.updatedAt).toLocaleDateString()}</p>}
           <p className="muted small">Any status can move to any other status.</p>

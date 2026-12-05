@@ -81,6 +81,14 @@ export class Repository {
     const result = await this.pool.query('DELETE FROM project_views WHERE project_id=$1 AND view_id=$2', [projectId, viewId]);
     if (!result.rowCount) throw new HttpError(404, 'View not found');
   }
+  async projectLabels(projectId: number) {
+    const { rows: [row] } = await this.pool.query<{ labels: string[] }>(`
+      SELECT ARRAY(SELECT DISTINCT label FROM issues i CROSS JOIN LATERAL unnest(i.labels) AS labels(label)
+        WHERE i.project_id=p.project_id ORDER BY label) AS labels
+      FROM projects p WHERE p.project_id=$1`, [projectId]);
+    if (!row) throw new HttpError(404, 'Project not found');
+    return row.labels;
+  }
   async issues(projectId: number, filters: IssueFilters): Promise<Issue[]>;
   async issues(projectId: number, filters: IssueFilters, pagination: IssuePagination): Promise<IssuePage>;
   async issues(projectId: number, filters: IssueFilters, pagination?: IssuePagination): Promise<Issue[] | IssuePage> {

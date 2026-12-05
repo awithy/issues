@@ -78,7 +78,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByLabel('Priority', { exact: true }).fill('7');
   await page.getByRole('textbox', { name: 'Notes', exact: true }).fill('## Design notes\n- Make it accessible');
   await page.getByRole('textbox', { name: 'Assignee', exact: true }).fill('Design team');
-  await page.getByRole('textbox', { name: 'Labels', exact: true }).fill('frontend, design');
+  await page.getByRole('combobox', { name: 'Labels', exact: true }).fill('frontend, design');
   await page.getByLabel('Resolution date', { exact: true }).fill('2025-06-01T12:30:45.123');
   await page.keyboard.press('Control+s');
   await expect(page).toHaveURL(listUrl);
@@ -1319,6 +1319,37 @@ test('clicking table labels adds removable filters across pages and saved views'
   await expect(filters).toHaveCount(0);
   await expect(pagination).toContainText('1–100 of 102 issues');
   await page.request.delete(url + '/api/projects/' + project.projectId);
+});
+
+test('issue label chips suggest project labels and save edits', async ({ page }) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Label editor', key: 'CHIP' } })).json() as Project;
+  const other = await (await page.request.post(url + '/api/projects', { data: { title: 'Other labels', key: 'CHIPOTHER' } })).json() as Project;
+  const issuesUrl = url + '/api/projects/' + project.projectId + '/issues';
+  await page.request.post(url + '/api/projects/' + other.projectId + '/issues', { data: { title: 'Other issue', labels: ['frontend-other'] } });
+  await page.request.post(issuesUrl, { data: { title: 'Label source', labels: ['frontend', 'accessibility'], statusId: project.issueStatuses.at(-1)!.statusId } });
+  const issue = await (await page.request.post(issuesUrl, { data: { title: 'Edit labels', labels: ['old'] } })).json() as Issue;
+  await page.goto(url + '/#/projects/' + project.projectId + '/issues/' + issue.issueKey);
+  const input = page.getByRole('combobox', { name: 'Labels', exact: true });
+  const options = page.getByRole('listbox', { name: 'Project labels' });
+  await input.fill('FRONT');
+  await expect(options.getByRole('option')).toHaveText(['frontend']);
+  await input.press('Escape');
+  await expect(options).toBeHidden();
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remove label frontend', exact: true })).toBeVisible();
+  await expect(input).toBeFocused();
+  await expect(options.getByRole('option')).toHaveText(['accessibility']);
+  await options.getByRole('option', { name: 'accessibility', exact: true }).click();
+  await expect(input).toBeFocused();
+  await page.getByRole('button', { name: 'Remove label old', exact: true }).click();
+  await input.fill('new, frontend, new');
+  await input.fill('pending');
+  await page.locator('.heading-actions').getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('status').getByText('Changes saved')).toBeVisible();
+  const saved = await (await page.request.get(url + '/api/issues/' + issue.issueId)).json() as Issue;
+  expect(saved.labels).toEqual(['frontend', 'accessibility', 'new', 'pending']);
 });
 
 test('saved views: sidebar, persisted filters, shared table and editing/deletion', async ({ page }) => {

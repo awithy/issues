@@ -100,6 +100,7 @@ export function createApp(options: { pool: pg.Pool; users: User[]; publicOrigin?
   router.get('/projects/:id/views/:viewId', async (req, res) => res.json(await repo.view(id.parse(req.params.id), id.parse(req.params.viewId))));
   router.patch('/projects/:id/views/:viewId', async (req, res) => res.json(await repo.saveView(id.parse(req.params.id), viewPatch.parse(req.body), id.parse(req.params.viewId))));
   router.delete('/projects/:id/views/:viewId', async (req, res) => { await repo.deleteView(id.parse(req.params.id), id.parse(req.params.viewId)); res.sendStatus(204); });
+  router.get('/projects/:id/labels', async (req, res) => res.json(await repo.projectLabels(id.parse(req.params.id))));
   router.get('/projects/:id/issues', async (req, res) => {
     const { page, pageSize, ...filters } = z.object({
       statusId: id.optional(), search: z.string().max(300).optional(), viewId: id.optional(),
