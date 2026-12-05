@@ -14,24 +14,12 @@
     border-color: transparent;
     background: var(--background);
     color: var(--muted);
-    font: 12px ui-monospace, monospace;
+    font-size: 11px;
   }
 
   .app-shell .save-toast {
     bottom: 54px;
   }
-}
-
-.shortcut-help kbd, .shortcut-help-trigger kbd {
-  display: inline-block;
-  min-width: 20px;
-  padding: 1px 5px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface-subtle);
-  color: var(--text);
-  font: 12px/1.4 ui-monospace, monospace;
-  text-align: center;
 }
 
 .shortcut-help {
@@ -61,7 +49,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 4px 0;
+  padding: 3px 0;
   font-size: 13px;
 }
 

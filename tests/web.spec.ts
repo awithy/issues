@@ -13,9 +13,9 @@ test('dark theme is used regardless of system color preference', async ({ page }
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(16, 20, 29)');
-    await expect(page.locator('.login-card')).toHaveCSS('background-color', 'rgb(23, 28, 39)');
-    await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toHaveCSS('background-color', 'rgb(19, 24, 35)');
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(11, 13, 18)');
+    await expect(page.locator('.login-card')).toHaveCSS('background-color', 'rgb(16, 19, 25)');
+    await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toHaveCSS('background-color', 'rgb(14, 16, 22)');
   }
 });
 
@@ -28,7 +28,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill('alice-password');
   await page.getByRole('button', { name: 'Log in →' }).click();
   await page.getByRole('button', { name: '+ Create project', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(23, 28, 39)');
+  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(16, 19, 25)');
   await page.getByRole('textbox', { name: 'Project title', exact: true }).fill('Website');
   await page.getByRole('textbox', { name: 'Project key' }).fill('WEB');
   await page.getByRole('dialog').getByRole('button', { name: 'Create project', exact: true }).click();
@@ -63,7 +63,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await expect(page.getByRole('combobox', { name: 'Status', exact: true }).locator('option:checked')).toHaveText('idea');
   await page.getByRole('button', { name: 'Preview Description', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Goal', exact: true })).toBeVisible();
-  await expect(page.locator('.markdown')).toHaveCSS('background-color', 'rgb(23, 28, 39)');
+  await expect(page.locator('.markdown')).toHaveCSS('background-color', 'rgb(16, 19, 25)');
   await page.getByRole('button', { name: 'Preview Notes', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Design notes', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Write Notes', exact: true }).click();
@@ -97,7 +97,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await page.getByRole('button', { name: 'Back to issues' }).click();
   await expect(page.getByRole('link', { name: 'Build a landing page', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'WEB-1', exact: true })).toHaveCSS('font-size', '13px');
-  await expect(page.locator('.table-wrap')).toHaveCSS('background-color', 'rgb(23, 28, 39)');
+  await expect(page.locator('.table-wrap')).toHaveCSS('background-color', 'rgb(16, 19, 25)');
   await page.getByLabel('Status of WEB-1').selectOption({ label: 'in progress' });
   await expect(page.getByLabel('Status of WEB-1')).toBeEnabled();
   await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('background-color', 'rgb(145, 184, 155)');
@@ -107,7 +107,7 @@ test('web happy path: projects, Markdown fields, issue table, statuses, files, p
   await expect(page.getByLabel('Status of WEB-1').locator('option:checked')).toHaveText('archived');
   await page.getByLabel('Status of WEB-1').selectOption({ label: 'in design' });
   await expect(page.getByLabel('Status of WEB-1').locator('option:checked')).toHaveText('in design');
-  await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('background-color', 'rgb(36, 50, 82)');
+  await expect(page.getByLabel('Status of WEB-1')).toHaveCSS('background-color', 'rgba(124, 140, 255, 0.12)');
   await page.getByRole('textbox', { name: 'Search issues' }).fill('does not exist');
   await expect(page.getByRole('heading', { name: 'No matching issues' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Search issues' }).fill('');
@@ -894,7 +894,7 @@ test('J/K select displayed issue rows and Enter opens details without intercepti
   await expect(selected.locator('.issue-key')).toHaveText(other.issueKey);
   await expect(selected).toHaveClass('selected');
   await expect(selected).toBeFocused();
-  await expect(selected).toHaveCSS('background-color', 'rgb(36, 50, 82)');
+  await expect(selected).toHaveCSS('background-color', 'rgba(124, 140, 255, 0.12)');
   await page.keyboard.press('k');
   await expect(selected.locator('.issue-key')).toHaveText(other.issueKey);
   await page.keyboard.press('j');
