@@ -26,6 +26,7 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
   const [notes, setNotes] = useState('');
   const [statusId, setStatusId] = useState(project.issueStatuses[0].statusId);
   const [priority, setPriority] = useState('0');
+  const [blocked, setBlocked] = useState(false);
   const [labels, setLabels] = useState('');
   const [assignee, setAssignee] = useState('');
   const [resolutionDate, setResolutionDate] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
     api.issue(issueKey).then(data => {
       if (!active) return;
       setIssue(data); setTitle(data.title); setDescription(data.description); setNotes(data.notes);
-      setIssueType(data.issueType); setParentIssueId(data.parentIssueId);
+      setIssueType(data.issueType); setParentIssueId(data.parentIssueId); setBlocked(data.blocked ?? false);
       setPriority(String(data.priority)); setStatusId(data.status.statusId); setLabels(data.labels.join(', ')); setAssignee(data.assignee); setAttachments(data.attachments); setResolutionDate(data.resolutionDate);
     }).catch(error => { if (active) setError(message(error)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -79,6 +80,7 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
     event.preventDefault();
     await run(async () => {
       const data: IssueInput = { title, issueType, parentIssueId, description, notes, statusId, priority: Number(priority), assignee, resolutionDate, labels: labels.split(',').map(label => label.trim()).filter(Boolean) };
+      if (blocked !== (issue?.blocked ?? false)) data.blocked = blocked;
       const result = issue ? await api.updateIssue(issue.issueId, data) : await api.createIssue(project.projectId, data);
       onSaved(result);
     });
@@ -116,6 +118,7 @@ export function IssueDetail({ api, project, projects, issueKey, draft, onBack, o
           <label className="field">Status<select value={statusId} onChange={event => setStatusId(Number(event.target.value))}>
             {project.issueStatuses.map(status => <option key={status.statusId} value={status.statusId}>{status.title}</option>)}
           </select></label>
+          <label className="field field-checkbox"><input type="checkbox" checked={blocked} onChange={event => setBlocked(event.target.checked)} />Blocked</label>
           <label className="field">Priority<input aria-label="Priority" type="number" required step="1" min={-2147483648} max={2147483647} value={priority} onChange={event => setPriority(event.target.value)} /><small>Lower numbers come first within a status. Default: 0. Changing status assigns the next priority at the end of that status.</small></label>
           <label className="field">Assignee<input value={assignee} onChange={event => setAssignee(event.target.value)} placeholder="Name or username" maxLength={300} /></label>
           <label className="field">Labels<input aria-label="Labels" value={labels} onChange={event => setLabels(event.target.value)} placeholder="frontend, urgent" /><small>Separate labels with commas.</small></label>

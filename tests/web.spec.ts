@@ -527,6 +527,41 @@ test('status changes append priority from both the table and the editor', async 
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
 
+test('issue details can set and clear the Blocked badge without changing status or priority', async ({ page }) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Blocked work', key: 'BLOCK' } })).json() as Project;
+  const endpoint = url + '/api/projects/' + project.projectId + '/issues';
+  const status = project.issueStatuses.find(status => status.title === 'in progress')!;
+  const issue = await (await page.request.post(endpoint, { data: { title: 'Waiting on a decision', priority: 5, statusId: status.statusId } })).json() as Issue;
+  await page.goto(url + '/#/projects/' + project.projectId);
+  const issueLink = page.getByRole('link', { name: issue.title, exact: true });
+  const row = page.getByRole('row').filter({ has: issueLink });
+  const badge = row.getByText('Blocked', { exact: true });
+  const blocked = page.getByRole('checkbox', { name: 'Blocked', exact: true });
+  const save = page.locator('.save-bar').getByRole('button', { name: 'Save changes', exact: true });
+
+  await expect(row).toBeVisible();
+  await expect(badge).toHaveCount(0);
+  await issueLink.click();
+  await expect(blocked).not.toBeChecked();
+  await blocked.check();
+  await save.click();
+  await expect(badge).toBeVisible();
+  await expect(row.getByLabel('Status of ' + issue.issueKey)).toHaveValue(String(status.statusId));
+  await expect(row.getByRole('cell', { name: '5', exact: true })).toBeVisible();
+
+  await issueLink.click();
+  await expect(blocked).toBeChecked();
+  await blocked.uncheck();
+  await save.click();
+  await expect(row).toBeVisible();
+  await expect(badge).toHaveCount(0);
+  await issueLink.click();
+  await expect(blocked).toBeVisible();
+  await expect(blocked).not.toBeChecked();
+  await page.request.delete(url + '/api/projects/' + project.projectId);
+});
+
 test('issue pagination: sizes, navigation, filters, and shrinking results', async ({ page }) => {
   await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
   const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Paginated work', key: 'PAGE' } })).json() as Project;

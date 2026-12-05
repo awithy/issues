@@ -47,7 +47,7 @@ export function IssueSubTasks({ api, issue, project, projects }: {
         const path = '#/projects/' + child.projectId + '/issues/' + child.issueKey;
         return <tr key={child.issueId}>
           <td><a className="issue-key" href={path}>{child.issueKey}</a></td>
-          <td><a className="issue-title" href={path}>{child.title}</a></td>
+          <td><a className="issue-title" href={path}>{child.title}</a>{child.blocked && <span className="blocked-badge">Blocked</span>}</td>
           <td><select className={'status-pill ' + (child.status.isComplete ? 'complete' : '')} aria-label={'Status of ' + child.issueKey} value={child.status.statusId} disabled={busy || !childProject} onChange={event => void change(() => api.updateIssue(child.issueId, { statusId: Number(event.target.value) }))}>
             {(childProject?.issueStatuses ?? [child.status]).map(status => <option key={status.statusId} value={status.statusId}>{status.title}</option>)}
           </select></td>

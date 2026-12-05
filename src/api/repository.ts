@@ -10,7 +10,7 @@ const projectSelect =   "SELECT p.project_id AS \"projectId\", p.title, p.key, "
   "COALESCE((SELECT json_agg(v ORDER BY v.\"viewId\") FROM (SELECT " + viewColumns + " FROM project_views WHERE project_id=p.project_id) v), '[]') AS views FROM projects p";
 const attachmentColumns = 'attachment_id AS "attachmentId", filename, content_type AS "contentType", octet_length(data) AS size, created_at AS "createdAt"';
 const issueSelect =   "SELECT i.issue_id AS \"issueId\", i.project_id AS \"projectId\", p.key || '-' || i.issue_number AS \"issueKey\", " +
-  "i.issue_type AS \"issueType\", i.parent_issue_id AS \"parentIssueId\", i.title, i.description, i.notes, i.priority, i.labels, i.assignee, i.created_at AS \"createdAt\", i.updated_at AS \"updatedAt\", i.resolution_date AS \"resolutionDate\", " + statusJson + " AS status, " +
+  "i.issue_type AS \"issueType\", i.parent_issue_id AS \"parentIssueId\", i.title, i.description, i.notes, i.priority, i.blocked, i.labels, i.assignee, i.created_at AS \"createdAt\", i.updated_at AS \"updatedAt\", i.resolution_date AS \"resolutionDate\", " + statusJson + " AS status, " +
   "COALESCE((SELECT json_agg(a ORDER BY a.\"attachmentId\") FROM (SELECT " + attachmentColumns + " FROM attachments WHERE issue_id=i.issue_id) a), '[]') AS attachments, " +
   "COALESCE((SELECT json_agg(json_build_object('issueId', linked.issue_id, 'projectId', linked.project_id, 'issueKey', lp.key || '-' || linked.issue_number, 'title', linked.title) ORDER BY lp.key, linked.issue_number) " +
   "FROM issue_links l JOIN issues linked ON linked.issue_id=CASE WHEN l.issue_id_a=i.issue_id THEN l.issue_id_b ELSE l.issue_id_a END " +
@@ -171,7 +171,7 @@ export class Repository {
       const issueType = input.issueType ?? 'Issue';
       const parentIssueId = input.parentIssueId ?? null;
       await this.validateParent(db, issueType, parentIssueId);
-      const { rows: [row] } = await db.query<{ issue_id: number }>('INSERT INTO issues(project_id,issue_number,title,description,notes,status_id,labels,assignee,issue_type,parent_issue_id,created_at,updated_at,resolution_date,priority) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz,now()),COALESCE($12::timestamptz,$11::timestamptz,now()),$13,$14) RETURNING issue_id', [projectId, counter.issue_number, input.title, input.description ?? '', input.notes ?? '', statusId, input.labels ?? [], input.assignee ?? '', issueType, parentIssueId, input.createdAt ?? null, input.updatedAt ?? null, input.resolutionDate ?? null, input.priority ?? 0]);
+      const { rows: [row] } = await db.query<{ issue_id: number }>('INSERT INTO issues(project_id,issue_number,title,description,notes,status_id,labels,assignee,issue_type,parent_issue_id,created_at,updated_at,resolution_date,priority,blocked) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz,now()),COALESCE($12::timestamptz,$11::timestamptz,now()),$13,$14,$15) RETURNING issue_id', [projectId, counter.issue_number, input.title, input.description ?? '', input.notes ?? '', statusId, input.labels ?? [], input.assignee ?? '', issueType, parentIssueId, input.createdAt ?? null, input.updatedAt ?? null, input.resolutionDate ?? null, input.priority ?? 0, input.blocked ?? false]);
       return this.issue(row!.issue_id, db);
     });
   }
@@ -195,7 +195,7 @@ export class Repository {
         if (priority > 2147483647) throw new HttpError(409, 'Priority limit reached');
         input = { ...input, priority };
       }
-      const columns: Record<string, string> = { title: 'title', description: 'description', notes: 'notes', statusId: 'status_id', priority: 'priority', labels: 'labels', assignee: 'assignee', issueType: 'issue_type', parentIssueId: 'parent_issue_id', resolutionDate: 'resolution_date', updatedAt: 'updated_at' };
+      const columns: Record<string, string> = { title: 'title', description: 'description', notes: 'notes', statusId: 'status_id', priority: 'priority', blocked: 'blocked', labels: 'labels', assignee: 'assignee', issueType: 'issue_type', parentIssueId: 'parent_issue_id', resolutionDate: 'resolution_date', updatedAt: 'updated_at' };
       const values: unknown[] = [current.issueId];
       const sets = Object.entries(input).map(([key, value]) => { values.push(value); return columns[key] + '=$' + values.length; });
       if (input.updatedAt === undefined) sets.push('updated_at=now()');

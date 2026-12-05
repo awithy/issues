@@ -13,6 +13,7 @@ For architecture, data models, API contracts, authentication details, testing st
 - Shared saved views under each project, filtering by labels (match all), statuses (match any), and issue types (match any).
 - Integer issue priority (default **0**), ordering within a status and among sibling Sub-Tasks; never ranking across statuses.
 - Markdown Description and Notes with previews, labels, free-text assignees, and an optional resolution date.
+- A **Blocked** checkbox in issue details shows a badge in issue lists without changing status or priority.
 - Customizable statuses with unrestricted transitions; defaults are **backlog → design → ready → in progress → done → archived**.
 - Multi-user login; every authenticated user has full access.
 - File attachments, up to **25 MB per file**.
