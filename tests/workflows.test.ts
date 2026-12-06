@@ -295,6 +295,35 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
     await api.deleteProject(destination.projectId);
     await api.deleteProject(source.projectId);
   });
+  await t.test('archiving moves issues done longer than the chosen weeks, falling back to the update time', async () => {
+    const p = await api.createProject('Archive done', 'ARCH');
+    const status = (title: string) => p.issueStatuses.find(s => s.title === title)!.statusId;
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    await api.createIssue(p.projectId, { title: 'Already archived', statusId: status('archived'), priority: 4 });
+    const old = await api.createIssue(p.projectId, { title: 'Done 3 weeks ago' });
+    const recent = await api.createIssue(p.projectId, { title: 'Done 1 week ago' });
+    const untracked = await api.createIssue(p.projectId, { title: 'Updated 5 weeks ago', statusId: status('done') });
+    const notDone = await api.createIssue(p.projectId, { title: 'In progress for ages', statusId: status('in progress') });
+    await api.updateIssue(old.issueId, { statusId: status('done') });
+    await api.updateIssue(recent.issueId, { statusId: status('done') });
+    // Later edits do not reset the time in done; only status changes do.
+    await pool.query('UPDATE issues SET status_changed_at=$2 WHERE issue_id=$1', [old.issueId, ago(21)]);
+    await pool.query('UPDATE issues SET status_changed_at=$2 WHERE issue_id=$1', [recent.issueId, ago(8)]);
+    await pool.query('UPDATE issues SET status_changed_at=NULL, updated_at=$2 WHERE issue_id=ANY($1::int[])', [[untracked.issueId, notDone.issueId], ago(35)]);
+    await api.updateIssue(old.issueId, { title: 'Done 3 weeks ago, edited today' });
+
+    assert.deepEqual(await api.archiveDoneIssues(p.projectId, 2), { issueKeys: [old.issueKey, untracked.issueKey] });
+    const archived = await api.issues(p.projectId, { statusId: status('archived') });
+    assert.deepEqual(archived.map(i => [i.issueKey, i.priority]), [['ARCH-1', 4], [untracked.issueKey, 5], [old.issueKey, 6]]); // Keeps done order, after existing archived issues.
+    assert.equal((await api.issue(recent.issueId)).status.title, 'done');
+    assert.equal((await api.issue(notDone.issueId)).status.title, 'in progress');
+    // Other projects name these statuses differently.
+    await api.updateProject(p.projectId, { issueStatuses: p.issueStatuses.map(s => ({ ...s, title: { done: 'Done', archived: 'Archive' }[s.title] ?? s.title })) });
+    assert.deepEqual(await api.archiveDoneIssues(p.projectId, 1), { issueKeys: [recent.issueKey] });
+    assert.equal((await api.issue(recent.issueId)).status.title, 'Archive');
+    await assert.rejects(api.request('/projects/' + p.projectId + '/archive-done', { method: 'POST', body: JSON.stringify({ weeks: 3 }) }), failure(400));
+    await api.deleteProject(p.projectId);
+  });
   await t.test('priority adjustments swap neighbors and shift collision chains only within a project/status', async () => {
     const p = await api.createProject('Priority shortcuts', 'MOVE');
     const first = await api.createIssue(p.projectId, { title: 'First', priority: 1 });
@@ -746,6 +775,10 @@ test('primary workflows through the API and CLI (real Postgres)', async t => {
       const statusesFile = join(temp, 'statuses.json');
       await writeFile(statusesFile, JSON.stringify([...p.issueStatuses, { title: 'blocked', isComplete: false }]));
       await cli('project', 'statuses', 'CLI', '--file', statusesFile);
+      await cli('issue', 'update', automatic.issueKey, '--status', 'done');
+      await pool.query("UPDATE issues SET status_changed_at=now() - interval '9 days' WHERE issue_id=$1", [automatic.issueId]);
+      assert.match(await cli('issue', 'archive-done', 'CLI'), /Archived 0 issue/);
+      assert.deepEqual(JSON.parse(await cli('--json', 'issue', 'archive-done', 'CLI', '--weeks', '1')), { issueKeys: [automatic.issueKey] });
       assert.equal((await api.project(p.projectId)).issueStatuses.length, DEFAULT_STATUSES.length + 1);
       const path = join(temp, 'binary.dat'); await writeFile(path, binary);
       const attachment = JSON.parse(await cli('--json', 'attachment', 'upload', 'CLI-1', path));

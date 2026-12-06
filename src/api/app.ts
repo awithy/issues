@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { Repository } from './repository.js';
 import { HttpError } from './db.js';
 import type { User } from './users.js';
-import { ISSUE_TYPES, ISSUE_PAGE_SIZES, ISSUE_SORT_COLUMNS } from '../shared/types.js';
+import { ARCHIVE_WEEKS, ISSUE_TYPES, ISSUE_PAGE_SIZES, ISSUE_SORT_COLUMNS } from '../shared/types.js';
 import { attachmentImageType } from '../shared/attachments.js';
 
 const id = z.coerce.number().int().positive().max(2147483647);
@@ -116,6 +116,10 @@ export function createApp(options: { pool: pg.Pool; users: User[]; publicOrigin?
     }).parse(req.query);
     const projectId = id.parse(req.params.id);
     res.json(pageSize === undefined ? await repo.issues(projectId, filters) : await repo.issues(projectId, filters, { page, pageSize }));
+  });
+  router.post('/projects/:id/archive-done', async (req, res) => {
+    const { weeks } = z.object({ weeks: z.union(ARCHIVE_WEEKS.map(value => z.literal(value))).default(2) }).strict().parse(req.body ?? {});
+    res.json(await repo.archiveDoneIssues(id.parse(req.params.id), weeks, res.locals.username));
   });
   router.post('/projects/:id/issues', async (req, res) => res.status(201).json(await repo.createIssue(id.parse(req.params.id), issueCreateInput.parse(req.body), res.locals.username)));
   router.get('/issues/:ref', async (req, res) => res.json(await repo.issue(issueRef(req.params.ref))));

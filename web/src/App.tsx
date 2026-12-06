@@ -8,6 +8,7 @@ import { IssueStatusPicker } from './IssueStatusPicker';
 import { AddSubTasks } from './AddSubTasks';
 import { IssueFilterBar, IssueTable, useGroupByStatus } from './IssueTable';
 import { ProjectSettings } from './ProjectSettings';
+import { ArchiveDoneIssues } from './ArchiveDoneIssues';
 import { ViewSettings } from './ViewSettings';
 import { AppSidebar } from './AppSidebar';
 import { ProjectPicker } from './ProjectPicker';
@@ -74,6 +75,7 @@ export function App() {
   const [newIssueDraft, setNewIssueDraft] = useState<{ hash: string; values: IssueDraft }>();
   const [subTaskParent, setSubTaskParent] = useState<Issue>();
   const [settings, setSettings] = useState(false);
+  const [archiveDone, setArchiveDone] = useState(false);
   const [viewEditor, setViewEditor] = useState<{ projectId: number; view?: ProjectView; initialView?: ViewInput }>();
   const project = projects.find(p => p.projectId === route.projectId);
   const view = project?.views.find(v => v.viewId === route.viewId);
@@ -124,7 +126,7 @@ export function App() {
       .catch(error => { if (active) setError(message(error)); }).finally(() => { if (active) setProjectsLoading(false); });
     return () => { active = false; ++projectRequest.current; };
   }, [username, refreshProjects, projectRevision]);
-  useEffect(() => { setSearch(''); setStatusFilter(''); setLabelFilters([]); setPage(1); setSettings(false); setViewEditor(undefined); }, [route.projectId, route.viewId]);
+  useEffect(() => { setSearch(''); setStatusFilter(''); setLabelFilters([]); setPage(1); setSettings(false); setArchiveDone(false); setViewEditor(undefined); }, [route.projectId, route.viewId]);
   useEffect(() => {
     if (!username || !project || viewMissing) { setIssues([]); setTotal(0); setComplete(0); return; }
     let active = true; setLoading(true);
@@ -175,7 +177,7 @@ export function App() {
             <a href={'#' + projectPath(listProject.projectId, route.viewId)} aria-current={!route.board ? 'page' : undefined}>Table</a>
             <a href={'#' + projectPath(listProject.projectId, route.viewId, undefined, true)} aria-current={route.board ? 'page' : undefined}>Board</a>
           </nav>
-          <div className="heading-actions">{view && <><button className="secondary" onClick={() => setViewEditor({ projectId: listProject.projectId, view })}>Edit view</button><button className="secondary" onClick={() => setViewEditor({ projectId: listProject.projectId, initialView: { title: ('Copy of ' + view.title).slice(0, 300), filters: view.filters } })}>Duplicate view</button></>}<button className="secondary" aria-label="Project settings" onClick={() => setSettings(true)}>Settings</button><button className="primary" aria-keyshortcuts="N" title="New issue (N)" onClick={() => setQuickCreate(true)}>New issue <kbd aria-hidden="true">N</kbd></button></div>
+          <div className="heading-actions">{view && <><button className="secondary" onClick={() => setViewEditor({ projectId: listProject.projectId, view })}>Edit view</button><button className="secondary" onClick={() => setViewEditor({ projectId: listProject.projectId, initialView: { title: ('Copy of ' + view.title).slice(0, 300), filters: view.filters } })}>Duplicate view</button></>}{!view && <button className="secondary" onClick={() => setArchiveDone(true)}>Archive done</button>}<button className="secondary" aria-label="Project settings" onClick={() => setSettings(true)}>Settings</button><button className="primary" aria-keyshortcuts="N" title="New issue (N)" onClick={() => setQuickCreate(true)}>New issue <kbd aria-hidden="true">N</kbd></button></div>
         </div>
         {view && <p className="view-summary">Labels (all): {view.filters.labels.join(', ') || 'Any'} · Statuses (any): {view.filters.statusIds.map(id => listProject.issueStatuses.find(s => s.statusId === id)?.title ?? id).join(', ') || 'Any'} · Types (any): {view.filters.issueTypes.join(', ') || 'Any'}</p>}
       </>}
@@ -254,6 +256,8 @@ export function App() {
       onSaved={async saved => { await refreshProjects(); setRevision(r => r + 1); navigate(saved.projectId, undefined, saved.viewId); }}
       onDeleted={async () => { await refreshProjects(); setRevision(r => r + 1); navigate(editorProject.projectId); }} />}
     {createProject && <CreateProject api={api} onClose={() => setCreateProject(false)} onCreated={async p => { await refreshProjects(); navigate(p.projectId); }} />}
+    {archiveDone && project && <ArchiveDoneIssues api={api} project={project} onClose={() => setArchiveDone(false)}
+      onArchived={result => { setRevision(r => r + 1); setSaveNotice({ text: 'Archived ' + result.issueKeys.length + (result.issueKeys.length === 1 ? ' issue' : ' issues') }); }} />}
     {settings && project && <ProjectSettings api={api} project={project} onClose={() => setSettings(false)} onSaved={() => { void refreshProjects().catch(error => setError(message(error))); setRevision(r => r + 1); }}
       onDeleted={() => { void refreshProjects().then(list => navigate(list[0]?.projectId)).catch(error => setError(message(error))); }} />}
   </div>;

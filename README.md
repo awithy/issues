@@ -17,6 +17,7 @@ For architecture, data models, API contracts, authentication details, testing st
 - Integer issue priority (default **0**), ordering within a status and among sibling Sub-Tasks; never ranking across statuses.
 - Markdown Description and Notes with previews, labels, free-text assignees, and an optional resolution date.
 - A **Blocked** checkbox in issue details shows a badge in issue lists without changing status or priority.
+- **Archive done** on a project's list moves issues that have been in `done` for more than 1, 2 (default), 4, or 8 weeks to `archived` (or `archive`; names ignore case). Issues done before this was tracked use their last update time.
 - Customizable statuses with unrestricted transitions. New projects start with **idea → backlog → in design → ready → in progress → done → archived**. Add `idea` to existing projects in **Project settings** if needed.
 - Multi-user login; every authenticated user has full access, except editing other users' comments.
 - File attachments, up to **25 MB per file**.
@@ -113,6 +114,7 @@ issctl issue update WEB-1 --labels "" --assignee ""
 
 issctl issue move WEB-1 --status ready --before WEB-3   # board-style placement
 issctl issue move WEB-3 --project API --status backlog  # move to an existing project
+issctl issue archive-done WEB --weeks 4                  # done > 4 weeks → archived (default 2)
 issctl issue link WEB-1 WEB-2
 issctl issue links WEB-1
 issctl issue unlink WEB-2 WEB-1

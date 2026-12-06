@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import type { Attachment, CreateIssueInput, IssueComment, Issue, UpdateIssueInput, Project, StatusInput, IssueFilters, IssuePagination, IssuePage, ProjectView, ViewInput } from '../shared/types.js';
+import type { ArchiveDoneResult, ArchiveWeeks, Attachment, CreateIssueInput, IssueComment, Issue, UpdateIssueInput, Project, StatusInput, IssueFilters, IssuePagination, IssuePage, ProjectView, ViewInput } from '../shared/types.js';
 import { DEFAULT_STATUSES } from '../shared/types.js';
 import { HttpError, transaction } from './db.js';
 type Db = pg.Pool | pg.PoolClient;
@@ -201,7 +201,7 @@ export class Repository {
       const issueType = input.issueType ?? 'Issue';
       const parentIssueId = input.parentIssueId ?? null;
       await this.validateParent(db, issueType, parentIssueId);
-      const { rows: [row] } = await db.query<{ issue_id: number }>('INSERT INTO issues(project_id,issue_number,title,description,notes,status_id,labels,assignee,issue_type,parent_issue_id,created_at,updated_at,resolution_date,priority,blocked) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz,now()),COALESCE($12::timestamptz,$11::timestamptz,now()),$13,$14,$15) RETURNING issue_id', [projectId, counter.issue_number, input.title, input.description ?? '', input.notes ?? '', statusId, input.labels ?? [], input.assignee ?? '', issueType, parentIssueId, input.createdAt ?? null, input.updatedAt ?? null, input.resolutionDate ?? null, input.priority ?? 0, input.blocked ?? false]);
+      const { rows: [row] } = await db.query<{ issue_id: number }>('INSERT INTO issues(project_id,issue_number,title,description,notes,status_id,labels,assignee,issue_type,parent_issue_id,created_at,updated_at,resolution_date,priority,blocked,status_changed_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz,now()),COALESCE($12::timestamptz,$11::timestamptz,now()),$13,$14,$15,COALESCE($11::timestamptz,now())) RETURNING issue_id', [projectId, counter.issue_number, input.title, input.description ?? '', input.notes ?? '', statusId, input.labels ?? [], input.assignee ?? '', issueType, parentIssueId, input.createdAt ?? null, input.updatedAt ?? null, input.resolutionDate ?? null, input.priority ?? 0, input.blocked ?? false]);
       await this.recordProjectChange(db, username, projectId);
       return this.issue(row!.issue_id, db);
     });
@@ -239,6 +239,9 @@ export class Repository {
       const values: unknown[] = [current.issueId];
       const sets = Object.entries(input).map(([key, value]) => { values.push(value); return columns[key] + '=$' + values.length; });
       if (input.updatedAt === undefined) sets.push('updated_at=now()');
+      if (input.statusId !== undefined && input.statusId !== current.status.statusId) {
+        values.push(input.updatedAt ?? null); sets.push('status_changed_at=COALESCE($' + values.length + '::timestamptz,now())');
+      }
       await db.query('UPDATE issues SET ' + sets.join(',') + ' WHERE issue_id=$1', values);
       await this.recordProjectChange(db, username, current.projectId);
       return this.issue(current.issueId, db);
@@ -305,7 +308,7 @@ export class Repository {
         'UPDATE issues i SET priority=v.priority FROM unnest($1::integer[], $2::integer[]) AS v(issue_id, priority) WHERE i.issue_id=v.issue_id',
         [changed.map(c => c[0]), changed.map(c => c[1])],
       );
-      await db.query('UPDATE issues SET status_id=$2, priority=$3, updated_at=now() WHERE issue_id=$1', [current.issueId, statusId, index]);
+      await db.query('UPDATE issues SET status_changed_at=CASE WHEN status_id=$2 THEN status_changed_at ELSE now() END, status_id=$2, priority=$3, updated_at=now() WHERE issue_id=$1', [current.issueId, statusId, index]);
       await this.recordProjectChange(db, username, current.projectId);
       return this.issue(current.issueId, db);
     });
@@ -320,10 +323,33 @@ export class Repository {
       const { rows: [counter] } = await db.query<{ issue_number: number }>(
         'UPDATE projects SET next_issue_number=next_issue_number+1 WHERE project_id=$1 AND next_issue_number<2147483647 RETURNING next_issue_number-1 AS issue_number', [projectId]);
       if (!counter) throw new HttpError(409, 'Destination issue number limit reached');
-      await db.query('UPDATE issues SET project_id=$2, issue_number=$3, status_id=$4, priority=$5, updated_at=now() WHERE issue_id=$1',
+      await db.query('UPDATE issues SET project_id=$2, issue_number=$3, status_id=$4, priority=$5, status_changed_at=now(), updated_at=now() WHERE issue_id=$1',
         [issue.issueId, projectId, counter.issue_number, statusId, priority]);
       await this.recordProjectChange(db, username, issue.projectId, projectId);
       return this.issue(issue.issueId, db);
+    });
+  }
+  /** Moves issues that entered the "done" status more than `weeks` ago to "archived". */
+  async archiveDoneIssues(projectId: number, weeks: ArchiveWeeks, username: string): Promise<ArchiveDoneResult> {
+    return transaction(this.pool, async db => {
+      // Same project lock as status writes, so destination priorities stay unique.
+      await db.query('SELECT project_id FROM projects WHERE project_id=$1 FOR NO KEY UPDATE', [projectId]);
+      const project = await this.project(projectId, db);
+      // Titles vary between projects (e.g. "Done", "Archive"), so match case-insensitively.
+      const status = (title: string) => project.issueStatuses.find(s => s.title.toLowerCase() === title);
+      const done = status('done'), archived = status('archived') ?? status('archive');
+      if (!done || !archived) throw new HttpError(400, 'The project needs "done" and "archived" (or "archive") statuses');
+      const priority = await this.nextStatusPriority(db, projectId, archived.statusId);
+      // Issues last changed before status changes were tracked fall back to updated_at.
+      const { rows } = await db.query<{ issue_number: number }>(`
+        WITH old AS (
+          SELECT issue_id, row_number() OVER (ORDER BY priority, issue_number DESC) - 1 AS position FROM issues
+          WHERE project_id=$1 AND status_id=$2 AND COALESCE(status_changed_at, updated_at) < now() - make_interval(weeks => $3))
+        UPDATE issues i SET status_id=$4, priority=$5 + old.position, status_changed_at=now(), updated_at=now()
+        FROM old WHERE i.issue_id=old.issue_id RETURNING i.issue_number`,
+      [projectId, done.statusId, weeks, archived.statusId, priority]);
+      if (rows.length) await this.recordProjectChange(db, username, projectId);
+      return { issueKeys: rows.map(r => r.issue_number).sort((a, b) => a - b).map(n => project.key + '-' + n) };
     });
   }
   async deleteIssue(ref: string | number, username: string) {

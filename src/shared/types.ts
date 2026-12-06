@@ -26,6 +26,9 @@ export const ISSUE_PAGE_SIZES = [100, 500, 1000] as const;
 export type IssuePageSize = typeof ISSUE_PAGE_SIZES[number];
 export interface IssuePagination { page: number; pageSize: IssuePageSize }
 export interface IssuePage extends IssuePagination { items: Issue[]; total: number; complete: number }
+export const ARCHIVE_WEEKS = [1, 2, 4, 8] as const;
+export type ArchiveWeeks = typeof ARCHIVE_WEEKS[number];
+export interface ArchiveDoneResult { issueKeys: string[] }
 export const DEFAULT_STATUSES: StatusInput[] = [
   { title: 'idea', isComplete: false }, { title: 'backlog', isComplete: false },
   { title: 'in design', isComplete: false },
