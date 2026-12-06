@@ -21,8 +21,16 @@ function readRoute() {
   const match = location.hash.match(/^#\/projects\/(\d+)(?:\/views\/(\d+))?(\/board)?(?:\/issues\/([^/]+))?$/);
   return { projectId: match ? Number(match[1]) : undefined, viewId: match?.[2] ? Number(match[2]) : undefined, board: !!match?.[3], issue: match?.[4] };
 }
-function projectPath(projectId: number, viewId?: number, issue?: string, board = false) { return '/projects/' + projectId + (viewId ? '/views/' + viewId : '') + (board ? '/board' : '') + (issue ? '/issues/' + issue : ''); }
-function navigate(projectId?: number, issue?: string, viewId?: number, board = false) { location.hash = projectId ? projectPath(projectId, viewId, issue, board) : ''; }
+const BOARD_LAYOUT_KEY = 'issues.boardLayout';
+function prefersBoard() { return localStorage.getItem(BOARD_LAYOUT_KEY) === 'true'; }
+/** Reads the route and remembers the layout of issue lists, so navigation without an explicit layout keeps it. */
+function readAndRememberRoute() {
+  const route = readRoute();
+  if (route.projectId !== undefined && !route.issue) localStorage.setItem(BOARD_LAYOUT_KEY, String(route.board));
+  return route;
+}
+function projectPath(projectId: number, viewId?: number, issue?: string, board = prefersBoard()) { return '/projects/' + projectId + (viewId ? '/views/' + viewId : '') + (board ? '/board' : '') + (issue ? '/issues/' + issue : ''); }
+function navigate(projectId?: number, issue?: string, viewId?: number, board = prefersBoard()) { location.hash = projectId ? projectPath(projectId, viewId, issue, board) : ''; }
 export function App() {
   const [projectRevision, setProjectRevision] = useState(0);
   const api = useMemo(() => new ApiClient('/api', undefined, undefined, () => setProjectRevision(r => r + 1)), []);
@@ -36,7 +44,7 @@ export function App() {
     const timeout = window.setTimeout(() => setSaveNotice(undefined), 3_000);
     return () => window.clearTimeout(timeout);
   }, [saveNotice]);
-  const [route, setRoute] = useState(readRoute);
+  const [route, setRoute] = useState(readAndRememberRoute);
   const [projects, setProjects] = useState<Project[]>([]);
   const projectLinks = useMemo(() => projectsWithIcons(projects), [projects]);
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -101,7 +109,7 @@ export function App() {
   useEffect(() => {
     const listener = () => {
       const hash = location.hash;
-      setRoute(readRoute()); setError(''); setQuickCreate(false); setProjectPicker(false);
+      setRoute(readAndRememberRoute()); setError(''); setQuickCreate(false); setProjectPicker(false);
       setNewIssueDraft(draft => draft?.hash === hash ? draft : undefined);
     };
     addEventListener('hashchange', listener); return () => removeEventListener('hashchange', listener);
@@ -174,7 +182,7 @@ export function App() {
         <div className="top-bar">
           <div className="breadcrumb"><a href={'#' + projectPath(listProject.projectId)}>{listProject.title}</a><span className="breadcrumb-separator" aria-hidden="true">/</span><h1>{view?.title ?? 'All issues'}</h1></div>
           <nav className="layout-toggle" aria-label="Layout">
-            <a href={'#' + projectPath(listProject.projectId, route.viewId)} aria-current={!route.board ? 'page' : undefined}>Table</a>
+            <a href={'#' + projectPath(listProject.projectId, route.viewId, undefined, false)} aria-current={!route.board ? 'page' : undefined}>Table</a>
             <a href={'#' + projectPath(listProject.projectId, route.viewId, undefined, true)} aria-current={route.board ? 'page' : undefined}>Board</a>
           </nav>
           <div className="heading-actions">{view && <><button className="secondary" onClick={() => setViewEditor({ projectId: listProject.projectId, view })}>Edit view</button><button className="secondary" onClick={() => setViewEditor({ projectId: listProject.projectId, initialView: { title: ('Copy of ' + view.title).slice(0, 300), filters: view.filters } })}>Duplicate view</button></>}{!view && <button className="secondary" onClick={() => setArchiveDone(true)}>Archive done</button>}<button className="secondary" aria-label="Project settings" onClick={() => setSettings(true)}>Settings</button><button className="primary" aria-keyshortcuts="N" title="New issue (N)" onClick={() => setQuickCreate(true)}>New issue <kbd aria-hidden="true">N</kbd></button></div>
@@ -183,7 +191,7 @@ export function App() {
       </>}
       <ErrorNotice error={error} />
       <div role="status">{saveNotice && <span className="save-toast">{saveNotice.text}</span>}</div>
-      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#/projects/' + project!.projectId}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={projectPath(project.projectId, route.viewId, route.issue)} api={api} username={username} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
+      {viewMissing ? <div className="welcome"><h1>View not found</h1><a href={'#' + projectPath(project!.projectId)}>Back to project</a></div> : project ? route.issue ? <IssueDetail key={projectPath(project.projectId, route.viewId, route.issue, route.board)} api={api} username={username} project={project} projects={projects} issueKey={route.issue === 'new' ? undefined : route.issue}
         draft={route.issue === 'new' ? newIssueDraft?.values : undefined}
         onBack={() => navigate(project.projectId, undefined, route.viewId, route.board)}
         onSaved={issue => {

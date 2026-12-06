@@ -39,3 +39,29 @@ test('board: cards drop into empty cells forwards and backwards beside a tall co
   await drag('backlog');
   await page.request.delete(url + '/api/projects/' + project.projectId);
 });
+
+// ISS-28: navigation without an explicit layout keeps the last-used table or board layout.
+test('board: the chosen layout is remembered when navigating between projects and views', async ({ page }) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const create = async (title: string, key: string) => await (await page.request.post(url + '/api/projects', { data: { title, key } })).json() as Project;
+  const first = await create('Layout first', 'LAY1');
+  const second = await create('Layout second', 'LAY2');
+  const view = await (await page.request.post(url + '/api/projects/' + second.projectId + '/views', { data: { title: 'Layout view' } })).json();
+  const sidebar = page.getByRole('navigation', { name: 'Projects' });
+  const layout = page.getByRole('navigation', { name: 'Layout' });
+
+  await page.goto(url + '/#/projects/' + first.projectId);
+  await layout.getByRole('link', { name: 'Board' }).click();
+  await sidebar.getByRole('link', { name: 'Layout second LAY2', exact: true }).click();
+  await expect(page).toHaveURL(url + '/#/projects/' + second.projectId + '/board');
+  await sidebar.getByRole('link', { name: 'Layout view', exact: true }).click();
+  await expect(page).toHaveURL(url + '/#/projects/' + second.projectId + '/views/' + view.viewId + '/board');
+  await page.reload();
+  await sidebar.getByRole('link', { name: 'Layout first LAY1', exact: true }).click();
+  await expect(page).toHaveURL(url + '/#/projects/' + first.projectId + '/board');
+
+  await layout.getByRole('link', { name: 'Table' }).click();
+  await sidebar.getByRole('link', { name: 'Layout second LAY2', exact: true }).click();
+  await expect(page).toHaveURL(url + '/#/projects/' + second.projectId);
+  for (const project of [first, second]) await page.request.delete(url + '/api/projects/' + project.projectId);
+});
