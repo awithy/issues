@@ -23,8 +23,10 @@ const collisionDetection: CollisionDetection = args => {
   return hits.length ? hits : closestCorners(args);
 };
 
-export function IssueBoard({ issues, loading, columns, statuses, boardRef, changing, issueHref, onMove, onChangeStatus }: {
+export function IssueBoard({ issues, loading, columns, statuses, boardRef, changing, selectedIssueId, onSelect, issueHref, onMove, onChangeStatus }: {
   issues: Issue[];
+  selectedIssueId: number | undefined;
+  onSelect: (issueId: number) => void;
   loading: boolean;
   columns: IssueStatus[];
   statuses: IssueStatus[];
@@ -52,7 +54,8 @@ export function IssueBoard({ issues, loading, columns, statuses, boardRef, chang
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // Space only: Enter opens the selected card (ISS-29).
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] } }),
   );
   const findContainer = (id: UniqueIdentifier) => typeof id === 'string' && id in containers ? id
     : Object.keys(containers).find(key => containers[key]!.includes(Number(id)));
@@ -96,15 +99,16 @@ export function IssueBoard({ issues, loading, columns, statuses, boardRef, chang
           <StatusIcon status={status} statuses={statuses} />{status.title}<span className="board-column-count">{Object.entries(containers).filter(([key]) => statusOf(key) === status.statusId).reduce((sum, [, ids]) => sum + ids.length, 0)}</span>
         </div>)}
         {lanes.map(lane => <Lane key={lane.key} lane={lane} columns={columns} statuses={statuses} containers={containers} byId={byId}
-          changing={changing} issueHref={issueHref} onChangeStatus={onChangeStatus} />)}
+          changing={changing} selectedIssueId={selectedIssueId} onSelect={onSelect} issueHref={issueHref} onChangeStatus={onChangeStatus} />)}
       </div>
       <DragOverlay>{active && <div className="board-card overlay"><CardBody issue={active} href={issueHref(active)} /></div>}</DragOverlay>
     </DndContext>}
   </div>;
 }
 
-function Lane({ lane, columns, statuses, containers, byId, changing, issueHref, onChangeStatus }: {
+function Lane({ lane, columns, statuses, containers, byId, changing, selectedIssueId, onSelect, issueHref, onChangeStatus }: {
   lane: BoardLane; columns: IssueStatus[]; statuses: IssueStatus[]; containers: Containers; byId: Map<number, Issue>;
+  selectedIssueId: number | undefined; onSelect: (issueId: number) => void;
   changing: number | undefined; issueHref: (issue: Issue) => string; onChangeStatus: (issue: Issue, statusId: number) => void;
 }) {
   const { parent } = lane;
@@ -127,25 +131,31 @@ function Lane({ lane, columns, statuses, containers, byId, changing, issueHref, 
     </div>
     {columns.map(status => {
       const id = containerId(lane.key, status.statusId);
-      return <Cell key={id} id={id} label={status.title + ' in ' + name} ids={containers[id] ?? []} byId={byId} issueHref={issueHref} />;
+      return <Cell key={id} id={id} label={status.title + ' in ' + name} ids={containers[id] ?? []} byId={byId} selectedIssueId={selectedIssueId} onSelect={onSelect} issueHref={issueHref} />;
     })}
   </>;
 }
 
-function Cell({ id, label, ids, byId, issueHref }: { id: string; label: string; ids: number[]; byId: Map<number, Issue>; issueHref: (issue: Issue) => string }) {
+function Cell({ id, label, ids, byId, selectedIssueId, onSelect, issueHref }: {
+  id: string; label: string; ids: number[]; byId: Map<number, Issue>;
+  selectedIssueId: number | undefined; onSelect: (issueId: number) => void; issueHref: (issue: Issue) => string;
+}) {
   const { setNodeRef } = useDroppable({ id });
   return <SortableContext id={id} items={ids} strategy={verticalListSortingStrategy}>
     <ul ref={setNodeRef} className="board-cell" aria-label={label}>
-      {ids.map(issueId => <SortableCard key={issueId} issue={byId.get(issueId)!} href={issueHref(byId.get(issueId)!)} />)}
+      {ids.map(issueId => <SortableCard key={issueId} issue={byId.get(issueId)!} href={issueHref(byId.get(issueId)!)}
+        selected={issueId === selectedIssueId} onSelect={onSelect} />)}
     </ul>
   </SortableContext>;
 }
 
-function SortableCard({ issue, href }: { issue: Issue; href: string }) {
+function SortableCard({ issue, href, selected, onSelect }: { issue: Issue; href: string; selected: boolean; onSelect: (issueId: number) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: issue.issueId });
-  return <li ref={setNodeRef} className={'board-card' + (isDragging ? ' dragging' : '')} data-issue-id={issue.issueId}
-    style={{ transform: CSS.Translate.toString(transform), transition }} {...attributes} {...listeners}
+  return <li ref={setNodeRef} className={'board-card' + (isDragging ? ' dragging' : '') + (selected ? ' selected' : '')} data-issue-id={issue.issueId}
+    style={{ transform: CSS.Translate.toString(transform), transition }} {...attributes} {...listeners} aria-current={selected ? 'true' : undefined}
     aria-label={issue.issueKey + ' ' + issue.title} onClick={event => {
+      // Select first, so returning from details keeps the keyboard position.
+      onSelect(issue.issueId);
       if (!(event.target instanceof Element && event.target.closest('a'))) location.hash = href;
     }}>
     <CardBody issue={issue} href={href} />

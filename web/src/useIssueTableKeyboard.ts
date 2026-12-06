@@ -1,13 +1,27 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Issue } from '../../src/shared/types';
-import type { IssueRow } from './issueRows';
 
-export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loading, onCreate, onSwitchProject, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority }: {
+export type SelectionKey = 'h' | 'j' | 'k' | 'l';
+
+// The table moves through rows with J/K only; with no selection, J selects the first row and K the last.
+function nextRow(issues: Issue[], selectedId: number | undefined, key: SelectionKey) {
+  if (key !== 'j' && key !== 'k') return undefined;
+  const index = issues.findIndex(issue => issue.issueId === selectedId);
+  const nextIndex = index < 0 ? (key === 'j' ? 0 : issues.length - 1)
+    : Math.max(0, Math.min(issues.length - 1, index + (key === 'j' ? 1 : -1)));
+  return issues[nextIndex]?.issueId;
+}
+
+/** Keyboard shortcuts for issue lists: the table and the board. */
+export function useIssueTableKeyboard({ tableKey, tableRef, issues, enabled, loading, moveSelection = nextRow, onCreate, onSwitchProject, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority }: {
   tableKey: string | undefined;
   tableRef: RefObject<HTMLDivElement | null>;
-  rows: IssueRow[];
+  /** Selectable issues, in display order. */
+  issues: Issue[];
   enabled: boolean;
   loading: boolean;
+  /** The issue to select for H/J/K/L; undefined ignores the key. */
+  moveSelection?: (issues: Issue[], selectedId: number | undefined, key: SelectionKey) => number | undefined;
   onCreate: () => void;
   onSwitchProject: () => void;
   onOpen: (issue: Issue) => void;
@@ -19,8 +33,8 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loadi
   const [selectedId, setSelectedId] = useState<number>();
   useEffect(() => { setSelectedId(undefined); }, [tableKey]);
   useEffect(() => {
-    if (enabled && !loading && !rows.some(({ issue }) => issue.issueId === selectedId)) setSelectedId(undefined);
-  }, [enabled, loading, rows, selectedId]);
+    if (enabled && !loading && !issues.some(issue => issue.issueId === selectedId)) setSelectedId(undefined);
+  }, [enabled, loading, issues, selectedId]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -37,42 +51,39 @@ export function useIssueTableKeyboard({ tableKey, tableRef, rows, enabled, loadi
         return;
       }
       if (loading) return;
+      const selected = issues.find(issue => issue.issueId === selectedId);
       if (event.shiftKey && (key === 'j' || key === 'k')) {
-        const selected = rows.find(({ issue }) => issue.issueId === selectedId);
         if (!selected) return;
         event.preventDefault();
         if (event.repeat || adjustingPriority.current) return;
         adjustingPriority.current = true;
-        void onAdjustPriority(selected.issue, key === 'k' ? -1 : 1)
+        void onAdjustPriority(selected, key === 'k' ? -1 : 1)
           .finally(() => { adjustingPriority.current = false; });
       } else if (key === 's' || (key === 'n' && event.shiftKey)) {
-        const selected = rows.find(({ issue }) => issue.issueId === selectedId);
         if (!selected || event.repeat) return;
         event.preventDefault();
-        if (key === 's') onChangeStatus(selected.issue);
-        else onAddSubTasks(selected.issue);
+        if (key === 's') onChangeStatus(selected);
+        else onAddSubTasks(selected);
       } else if (key === 'enter') {
-        // Keep native activation for links and buttons, even when a row is selected.
-        if (target instanceof Element && target.closest('a, button, summary, [role="button"]')) return;
-        const selected = rows.find(({ issue }) => issue.issueId === selectedId);
+        // Keep native activation for links and buttons, even when a row is selected. Board cards are
+        // sortable role="button" items without a native action, so Enter opens them.
+        if (target instanceof Element && target.closest('a, button, summary, [role="button"]:not([data-issue-id])')) return;
         if (!selected || event.repeat) return;
         event.preventDefault();
-        onOpen(selected.issue);
-      } else if ((key === 'j' || key === 'k') && rows.length) {
+        onOpen(selected);
+      } else if (!event.shiftKey && (key === 'h' || key === 'j' || key === 'k' || key === 'l') && issues.length) {
+        const issueId = moveSelection(issues, selectedId, key);
+        if (issueId === undefined) return;
         event.preventDefault();
-        const index = rows.findIndex(({ issue }) => issue.issueId === selectedId);
-        const nextIndex = index < 0 ? (key === 'j' ? 0 : rows.length - 1)
-          : Math.max(0, Math.min(rows.length - 1, index + (key === 'j' ? 1 : -1)));
-        const issueId = rows[nextIndex].issue.issueId;
         setSelectedId(issueId);
-        const row = tableRef.current?.querySelector<HTMLTableRowElement>(`tr[data-issue-id="${issueId}"]`);
-        row?.focus({ preventScroll: true });
-        row?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const element = tableRef.current?.querySelector<HTMLElement>(`[data-issue-id="${issueId}"]`);
+        element?.focus({ preventScroll: true });
+        element?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled, loading, rows, selectedId, tableRef, onCreate, onSwitchProject, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority]);
+  }, [enabled, loading, issues, selectedId, tableRef, moveSelection, onCreate, onSwitchProject, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority]);
 
   return { selectedIssueId: selectedId, setSelectedIssueId: setSelectedId };
 }

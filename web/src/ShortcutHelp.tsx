@@ -9,6 +9,11 @@ const sections: { title: string; rows: [action: string, keys: string[]][] }[] = 
     ['Switch projects', ['p']],
     ['Select next / previous row', ['j', '/', 'k']],
   ] },
+  { title: 'Board', rows: [
+    ['Select card left / below / above / right', ['h', 'j', 'k', 'l']],
+    ['Move card up / down', ['Shift', 'k', '/', 'Shift', 'j']],
+    ['Drag selected card', ['Space']],
+  ] },
   { title: 'Selected issue', rows: [
     ['Open issue', ['Enter']],
     ['Open status picker', ['s']],

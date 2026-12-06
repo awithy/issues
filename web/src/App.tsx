@@ -17,6 +17,7 @@ import { groupIssueRows } from './issueRows';
 import { useIssueTableScroll } from './useIssueTableScroll';
 import { useIssueTableKeyboard } from './useIssueTableKeyboard';
 import { IssueBoard } from './IssueBoard';
+import { boardCells, boardLanes, boardReorderTarget, moveBoardSelection } from './boardLanes';
 function readRoute() {
   const match = location.hash.match(/^#\/projects\/(\d+)(?:\/views\/(\d+))?(\/board)?(?:\/issues\/([^/]+))?$/);
   return { projectId: match ? Number(match[1]) : undefined, viewId: match?.[2] ? Number(match[2]) : undefined, board: !!match?.[3], issue: match?.[4] };
@@ -68,7 +69,8 @@ export function App() {
   const [revision, setRevision] = useState(0);
   const [changing, setChanging] = useState<number>();
   const [statusPickerIssue, setStatusPickerIssue] = useState<Issue>();
-  const [statusPickerNextIssueId, setStatusPickerNextIssueId] = useState<number>();
+  // Selected and focused once the list refreshes, after a status change or board reorder.
+  const [focusAfterRefreshId, setFocusAfterRefreshId] = useState<number>();
   async function changeIssueStatus(issue: Issue, statusId: number) {
     setChanging(issue.issueId); setError('');
     try {
@@ -89,11 +91,20 @@ export function App() {
   const view = project?.views.find(v => v.viewId === route.viewId);
   const viewMissing = !!route.viewId && !!project && !view;
   const tableKey = username && project && !viewMissing ? projectPath(project.projectId, route.viewId, undefined, route.board) : undefined;
-  const boardColumns = project ? project.issueStatuses.filter(s => !view?.filters.statusIds.length || view.filters.statusIds.includes(s.statusId)) : [];
+  const boardColumns = useMemo(() => project ? project.issueStatuses.filter(s => !view?.filters.statusIds.length || view.filters.statusIds.includes(s.statusId)) : [], [project, view]);
+  const cells = useMemo(() => route.board ? boardCells(boardLanes(issues), boardColumns) : [], [route.board, issues, boardColumns]);
+  // The board can omit expanded sub-tasks whose status has no column; only shown cards are selectable.
+  const selectableIssues = useMemo(() => {
+    if (!route.board) return issueRows.map(row => row.issue);
+    const shown = new Set(cells.flat(2));
+    return issues.filter(issue => shown.has(issue.issueId));
+  }, [route.board, issueRows, issues, cells]);
+  const moveSelection = useMemo(() => route.board
+    ? (_: Issue[], selectedId: number | undefined, key: 'h' | 'j' | 'k' | 'l') => moveBoardSelection(cells, selectedId, key) : undefined, [route.board, cells]);
   const issueHref = (issue: Issue) => '#' + projectPath(project!.projectId, route.viewId, issue.issueKey, route.board);
   const tableRef = useIssueTableScroll(tableKey, route.issue);
   const { selectedIssueId, setSelectedIssueId } = useIssueTableKeyboard({
-    tableKey, tableRef, rows: route.board ? [] : issueRows, enabled: !!tableKey && !route.issue, loading,
+    tableKey, tableRef, issues: selectableIssues, moveSelection, enabled: !!tableKey && !route.issue, loading,
     onCreate: () => setQuickCreate(true),
     onSwitchProject: () => setProjectPicker(true),
     onOpen: issue => navigate(project!.projectId, issue.issueKey, route.viewId, route.board),
@@ -101,6 +112,15 @@ export function App() {
     onAddSubTasks: setSubTaskParent,
     onAdjustPriority: async (issue, delta) => {
       setError('');
+      if (route.board) {
+        // Swap with the neighbouring card in the cell, as a drag would; ±1 priority could swap with another lane.
+        const target = boardReorderTarget(cells, issue.issueId, delta);
+        if (!target) return;
+        try { await api.moveIssue(issue.issueId, issue.status.statusId, target.beforeIssueId); setLoading(true); setFocusAfterRefreshId(issue.issueId); }
+        catch (error) { setError(message(error)); }
+        finally { setRevision(r => r + 1); }
+        return;
+      }
       try { await api.adjustIssuePriority(issue.issueId, delta); setRevision(r => r + 1); }
       catch (error) { setError(message(error)); }
     },
@@ -159,13 +179,13 @@ export function App() {
     return () => { active = false; clearTimeout(timeout); };
   }, [api, username, project?.projectId, route.issue, route.viewId, route.board, viewMissing, search, statusFilter, labelFilters, page, pageSize, sort, revision]);
   useEffect(() => {
-    if (statusPickerIssue || loading || statusPickerNextIssueId === undefined) return;
-    const row = tableRef.current?.querySelector<HTMLTableRowElement>(`tr[data-issue-id="${statusPickerNextIssueId}"]`);
-    setSelectedIssueId(row ? statusPickerNextIssueId : undefined);
-    row?.focus({ preventScroll: true });
-    row?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    setStatusPickerNextIssueId(undefined);
-  }, [statusPickerIssue, loading, statusPickerNextIssueId, tableRef, setSelectedIssueId]);
+    if (statusPickerIssue || loading || focusAfterRefreshId === undefined) return;
+    const element = tableRef.current?.querySelector<HTMLElement>(`[data-issue-id="${focusAfterRefreshId}"]`);
+    setSelectedIssueId(element ? focusAfterRefreshId : undefined);
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    setFocusAfterRefreshId(undefined);
+  }, [statusPickerIssue, loading, focusAfterRefreshId, tableRef, setSelectedIssueId]);
   if (checking) return <div className="loading-screen">Loading Issues…</div>;
   if (!username) return <Login api={api} initialError={error} onLogin={user => { setError(''); setUsername(user); }} />;
   const listProject = project && !route.issue && !viewMissing ? project : undefined;
@@ -215,6 +235,7 @@ export function App() {
             labelFilters={labelFilters} onRemoveLabel={label => { setLabelFilters(previous => previous.filter(value => value !== label)); setPage(1); }}
             groupByStatus={groupByStatus} onGroupByStatus={setGroupByStatus} />
           {route.board ? <IssueBoard issues={issues} loading={loading} columns={boardColumns} statuses={project.issueStatuses} boardRef={tableRef} changing={changing} issueHref={issueHref}
+            selectedIssueId={selectedIssueId} onSelect={setSelectedIssueId}
             onChangeStatus={async (issue, statusId) => {
               try { await changeIssueStatus(issue, statusId); } catch (error) { setError(message(error)); }
             }}
@@ -252,12 +273,14 @@ export function App() {
       }} />}
     {statusPickerIssue && project && <IssueStatusPicker issue={statusPickerIssue} statuses={project.issueStatuses}
       onSave={async statusId => {
+        // The issue that followed: the next row, or on the board the card J would select.
         const index = issueRows.findIndex(({ issue }) => issue.issueId === statusPickerIssue.issueId);
-        const nextIssueId = issueRows[index + 1]?.issue.issueId ?? statusPickerIssue.issueId;
+        const nextIssueId = route.board ? moveBoardSelection(cells, statusPickerIssue.issueId, 'j') ?? statusPickerIssue.issueId
+          : issueRows[index + 1]?.issue.issueId ?? statusPickerIssue.issueId;
         await changeIssueStatus(statusPickerIssue, statusId);
         // Wait for the refreshed order and dialog closure before moving focus.
         setLoading(true);
-        setStatusPickerNextIssueId(nextIssueId);
+        setFocusAfterRefreshId(nextIssueId);
       }} onClose={() => setStatusPickerIssue(undefined)} />}
     {subTaskParent && project && <AddSubTasks api={api} project={project} parent={subTaskParent} onClose={() => setSubTaskParent(undefined)} onCreated={() => setRevision(r => r + 1)} />}
     {viewEditor && editorProject && <ViewSettings api={api} project={editorProject} view={viewEditor.view} initialView={viewEditor.initialView} onClose={() => setViewEditor(undefined)}

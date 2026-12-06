@@ -65,3 +65,62 @@ test('board: the chosen layout is remembered when navigating between projects an
   await expect(page).toHaveURL(url + '/#/projects/' + second.projectId);
   for (const project of [first, second]) await page.request.delete(url + '/api/projects/' + project.projectId);
 });
+
+// ISS-29: H/J/K/L select cards, Shift+K/J reorder within a cell, and Enter, S, and Shift+N act on the selection.
+test('board: keyboard shortcuts select, reorder, open, and change cards', async ({ page }) => {
+  await page.request.post(url + '/api/auth/login', { data: { username: 'alice', password: 'alice-password' } });
+  const project = await (await page.request.post(url + '/api/projects', { data: { title: 'Keyboard board', key: 'KEYB' } })).json() as Project;
+  const status = (title: string) => project.issueStatuses.find(s => s.title === title)!.statusId;
+  const create = async (data: Record<string, unknown>) =>
+    await (await page.request.post(url + '/api/projects/' + project.projectId + '/issues', { data })).json() as Issue;
+  const parent = await create({ title: 'Parent', issueType: 'Story', statusId: status('backlog') });
+  const sub = (title: string, statusTitle: string, priority: number) =>
+    create({ title, issueType: 'Sub-Task', parentIssueId: parent.issueId, statusId: status(statusTitle), priority });
+  const first = await sub('First', 'backlog', 0);
+  const second = await sub('Second', 'backlog', 1);
+  const third = await sub('Third', 'in progress', 0);
+  const other = await create({ title: 'Other', issueType: 'Task', statusId: status('ready') });
+
+  const selected = page.locator('.board-card[aria-current="true"] .issue-key');
+  const backlog = page.getByRole('list', { name: 'backlog in ' + parent.issueKey, exact: true }).locator('.issue-key');
+  async function press(key: string, issue: Issue) {
+    await page.keyboard.press(key);
+    await expect(selected).toHaveText(issue.issueKey);
+  }
+
+  await page.goto(url + '/#/projects/' + project.projectId + '/board');
+  await expect(backlog).toHaveText([first.issueKey, second.issueKey]);
+  await press('j', first);
+  await press('j', second);
+  await press('l', third);
+  await press('h', first); // keeps the row where possible
+  await press('j', second);
+  await press('j', other); // continues into the next lane with cards
+  await press('k', third); // the nearest column in the lane above
+  await press('h', first);
+  await press('j', second);
+
+  await press('Shift+K', second);
+  await expect(backlog).toHaveText([second.issueKey, first.issueKey]);
+  await expect(page.locator('.board-card[aria-current="true"]')).toBeFocused();
+  await press('Shift+J', second);
+  await expect(backlog).toHaveText([first.issueKey, second.issueKey]);
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(url + '/#/projects/' + project.projectId + '/board/issues/' + second.issueKey);
+  await page.goBack();
+  await expect(selected).toHaveText(second.issueKey);
+  await expect(page.locator('.board-wrap')).toHaveAttribute('aria-busy', 'false');
+
+  await page.keyboard.press('s');
+  await expect(page.getByRole('listbox', { name: 'Choose status' })).toBeFocused();
+  await page.keyboard.press('j'); // backlog → in design
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('list', { name: 'in design in ' + parent.issueKey, exact: true }).locator('.issue-key')).toHaveText([second.issueKey]);
+  await expect(selected).toHaveText(other.issueKey); // the card J would have selected
+
+  await page.keyboard.press('Shift+N');
+  await expect(page.getByRole('dialog', { name: 'Add sub-tasks to ' + other.issueKey })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.request.delete(url + '/api/projects/' + project.projectId);
+});
