@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
-  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors,
-  type DragEndEvent, type DragOverEvent, type UniqueIdentifier,
+  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, pointerWithin, useDroppable, useSensor, useSensors,
+  type CollisionDetection, type DragEndEvent, type DragOverEvent, type UniqueIdentifier,
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -15,6 +15,13 @@ type Containers = Record<string, number[]>;
 const containerId = (lane: string, statusId: number) => lane + '/' + statusId;
 const laneOf = (container: string) => container.slice(0, container.lastIndexOf('/'));
 const statusOf = (container: string) => Number(container.slice(container.lastIndexOf('/') + 1));
+// Prefer what is under the pointer: cells stretch to their lane's tallest column, so corner
+// distance alone favours small cards in other columns over a tall, empty cell (ISS-26).
+// Keyboard drags have no pointer and fall back to the closest corners.
+const collisionDetection: CollisionDetection = args => {
+  const hits = pointerWithin(args);
+  return hits.length ? hits : closestCorners(args);
+};
 
 export function IssueBoard({ issues, loading, columns, statuses, boardRef, changing, issueHref, onMove, onChangeStatus }: {
   issues: Issue[];
@@ -82,7 +89,7 @@ export function IssueBoard({ issues, loading, columns, statuses, boardRef, chang
     // A drag that ends over a card must not also open it.
     if (Date.now() - dragEndedAt.current < 300) { event.preventDefault(); event.stopPropagation(); }
   }}>
-    {!issues.length ? <div className="empty-state"><span className="empty-icon">☷</span><h3>{loading ? 'Loading issues…' : 'No matching issues'}</h3></div> : <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={({ active }) => { setActiveId(Number(active.id)); startContainer.current = findContainer(active.id); }}
+    {!issues.length ? <div className="empty-state"><span className="empty-icon">☷</span><h3>{loading ? 'Loading issues…' : 'No matching issues'}</h3></div> : <DndContext sensors={sensors} collisionDetection={collisionDetection} onDragStart={({ active }) => { setActiveId(Number(active.id)); startContainer.current = findContainer(active.id); }}
       onDragOver={dragOver} onDragEnd={dragEnd} onDragCancel={() => { setActiveId(undefined); setContainers(saved); }}>
       <div className="board" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))` }}>
         {columns.map(status => <div key={status.statusId} className="board-column-heading">
