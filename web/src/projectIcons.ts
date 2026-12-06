@@ -1,7 +1,7 @@
 import type { Project } from '../../src/shared/types';
 
-/** The mockup's hues, shared by project icons, avatars, and label dots. */
-export const hues = ['#7c8cff', '#4cc38a', '#f0b45a', '#f2777a', '#b48cff', '#5fa8ff', '#5fc8c0'];
+/** The mockup's hues, shared by project icons, avatars, and label dots. Red is excluded: it signals danger and bugs. */
+export const hues = ['#7c8cff', '#4cc38a', '#f0b45a', '#b48cff', '#5fa8ff', '#5fc8c0'];
 
 export function stableColor(text: string, palette = hues) {
   let hash = 2166136261;
