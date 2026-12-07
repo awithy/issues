@@ -3,6 +3,13 @@ import type { Issue } from '../../src/shared/types';
 
 export type SelectionKey = 'h' | 'j' | 'k' | 'l';
 
+/** True when a global shortcut should leave the key alone: typing, modified keys, or an open dialog. */
+export function ignoresShortcut(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return true;
+  const target = event.target;
+  return target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'));
+}
+
 // The table moves through rows with J/K only; with no selection, J selects the first row and K the last.
 function nextRow(issues: Issue[], selectedId: number | undefined, key: SelectionKey) {
   if (key !== 'j' && key !== 'k') return undefined;
@@ -13,7 +20,7 @@ function nextRow(issues: Issue[], selectedId: number | undefined, key: Selection
 }
 
 /** Keyboard shortcuts for issue lists: the table and the board. */
-export function useIssueTableKeyboard({ tableKey, tableRef, issues, enabled, loading, moveSelection = nextRow, onCreate, onSwitchProject, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority }: {
+export function useIssueTableKeyboard({ tableKey, tableRef, issues, enabled, loading, moveSelection = nextRow, onCreate, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority }: {
   tableKey: string | undefined;
   tableRef: RefObject<HTMLDivElement | null>;
   /** Selectable issues, in display order. */
@@ -23,7 +30,6 @@ export function useIssueTableKeyboard({ tableKey, tableRef, issues, enabled, loa
   /** The issue to select for H/J/K/L; undefined ignores the key. */
   moveSelection?: (issues: Issue[], selectedId: number | undefined, key: SelectionKey) => number | undefined;
   onCreate: () => void;
-  onSwitchProject: () => void;
   onOpen: (issue: Issue) => void;
   onChangeStatus: (issue: Issue) => void;
   onAddSubTasks: (issue: Issue) => void;
@@ -39,15 +45,13 @@ export function useIssueTableKeyboard({ tableKey, tableRef, issues, enabled, loa
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
+      if (ignoresShortcut(event)) return;
       const target = event.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return;
       const key = event.key.toLowerCase();
-      if ((key === 'n' || key === 'p') && !event.shiftKey) {
+      if (key === 'n' && !event.shiftKey) {
         if (event.repeat) return;
         event.preventDefault();
-        if (key === 'n') onCreate();
-        else onSwitchProject();
+        onCreate();
         return;
       }
       if (loading) return;
@@ -83,7 +87,7 @@ export function useIssueTableKeyboard({ tableKey, tableRef, issues, enabled, loa
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled, loading, issues, selectedId, tableRef, moveSelection, onCreate, onSwitchProject, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority]);
+  }, [enabled, loading, issues, selectedId, tableRef, moveSelection, onCreate, onOpen, onChangeStatus, onAddSubTasks, onAdjustPriority]);
 
   return { selectedIssueId: selectedId, setSelectedIssueId: setSelectedId };
 }

@@ -11,7 +11,7 @@ import { ProjectSettings } from './ProjectSettings';
 import { ArchiveDoneIssues } from './ArchiveDoneIssues';
 import { ViewSettings } from './ViewSettings';
 import { AppSidebar } from './AppSidebar';
-import { ProjectPicker } from './ProjectPicker';
+import { ProjectPicker, useProjectPickerShortcut } from './ProjectPicker';
 import { projectsWithIcons } from './projectIcons';
 import { groupIssueRows } from './issueRows';
 import { useIssueTableScroll } from './useIssueTableScroll';
@@ -106,7 +106,6 @@ export function App() {
   const { selectedIssueId, setSelectedIssueId } = useIssueTableKeyboard({
     tableKey, tableRef, issues: selectableIssues, moveSelection, enabled: !!tableKey && !route.issue, loading,
     onCreate: () => setQuickCreate(true),
-    onSwitchProject: () => setProjectPicker(true),
     onOpen: issue => navigate(project!.projectId, issue.issueKey, route.viewId, route.board),
     onChangeStatus: issue => { if (changing === undefined) setStatusPickerIssue(issue); },
     onAddSubTasks: setSubTaskParent,
@@ -125,6 +124,8 @@ export function App() {
       catch (error) { setError(message(error)); }
     },
   });
+  const openProjectPicker = useCallback(() => setProjectPicker(true), []);
+  useProjectPickerShortcut(!!username && !route.issue, openProjectPicker);
   const editorProject = projects.find(p => p.projectId === viewEditor?.projectId);
   useEffect(() => {
     const listener = () => {

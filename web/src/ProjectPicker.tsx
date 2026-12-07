@@ -1,7 +1,22 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Project } from '../../src/shared/types';
 import { Modal } from './ui';
+import { ignoresShortcut } from './useIssueTableKeyboard';
 import './projectPicker.css';
+
+/** P opens the project picker on every page except the issue editor, which keeps P for unsaved edits. */
+export function useProjectPickerShortcut(enabled: boolean, onOpen: () => void) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'p' || event.shiftKey || ignoresShortcut(event)) return;
+      event.preventDefault();
+      if (!event.repeat) onOpen();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [enabled, onOpen]);
+}
 
 export function ProjectPicker({ projects, onSelect, onClose }: {
   projects: Project[];

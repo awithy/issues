@@ -85,6 +85,14 @@ test('switch projects by sidebar or keyboard and expand only the active project'
   await search.fill(String(docs.projectId));
   await search.press('Enter');
   await expect(page).toHaveURL(`${url}/#/projects/${docs.projectId}`);
+
+  // P also works before a project is selected, e.g. on the start page.
+  await page.goto(url + '/#');
+  await expect(page.getByRole('heading', { name: 'Make room for the work.' })).toBeVisible();
+  await page.keyboard.press('p');
+  await search.fill('rdoc');
+  await search.press('Enter');
+  await expect(page).toHaveURL(`${url}/#/projects/${docs.projectId}`);
   for (const project of [source, docs, engineering]) await page.request.delete(`${endpoint}/${project.projectId}`);
 });
 
